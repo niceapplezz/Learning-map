@@ -100,7 +100,7 @@ function movePage(n,remember=true,ratio=0,dir=0){
  $('#reader')?.classList.remove('quiet')
  scrollYratio=ratio;pageNum=n;state.page=n;rememberReading(n);state.ratio=ratio;focusId=pageTopic(n);state.started=true;save()
  selectedText='';$('#float').hidden=true
- if(!$('#reader')){screen='reader';render()}
+ if(!$('#reader')){if(['home','shelf','paths','archive'].includes(screen))backScreen=screen;screen='reader';render()}
  else{
   $('#page').value=n
   $('[data-a="mark"]').classList.toggle('marked',state.bookmarks.includes(n))

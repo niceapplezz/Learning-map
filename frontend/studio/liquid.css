@@ -111,20 +111,20 @@ body:is([data-screen=reader],[data-screen=split]) aside{margin:0;border-radius:0
 .world.flowing .spark{animation:flowBar 3.6s linear infinite}
 .world.flowing .halo{animation:flowHalo 3.6s linear infinite}
 .world .halo{pointer-events:none;position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;opacity:0;
- background:radial-gradient(circle,rgba(164,215,253,0) 44%,rgba(164,215,253,.26) 58%,rgba(196,228,255,.6) 69%,rgba(164,215,253,.24) 79%,rgba(164,215,253,0) 90%)}
+ background:radial-gradient(circle,rgba(164,215,253,0) 0 58%,rgba(164,215,253,.3) 68%,rgba(208,236,255,.8) 74%,rgba(164,215,253,.28) 80%,rgba(164,215,253,0) 88%)}
 @keyframes flowBar{
- 0%{transform:translate(var(--x1),var(--y1)) rotate(var(--rot));opacity:0}
- 5%{opacity:.92}
- 33%{opacity:.92}
- 38%{transform:translate(var(--x2),var(--y2)) rotate(var(--rot));opacity:0}
- 100%{transform:translate(var(--x2),var(--y2)) rotate(var(--rot));opacity:0}
+  0%{transform:translate(var(--x1),var(--y1)) rotate(var(--rot));opacity:0}
+  4%{opacity:.9}
+  60%{opacity:.9}
+  65%{transform:translate(var(--x2),var(--y2)) rotate(var(--rot));opacity:0}
+  100%{transform:translate(var(--x2),var(--y2)) rotate(var(--rot));opacity:0}
 }
 @keyframes flowHalo{
- 0%,37%{opacity:0;transform:scale(.55)}
- 42%{opacity:.6;transform:scale(.78)}
- 68%{opacity:.34;transform:scale(1.9)}
- 88%{opacity:.12;transform:scale(3.1)}
- 100%{opacity:0;transform:scale(3.8)}
+  0%,60%{opacity:0;transform:scale(.5)}
+  66%{opacity:.5;transform:scale(.78)}
+  80%{opacity:.36;transform:scale(1.7)}
+  92%{opacity:.12;transform:scale(2.7)}
+  100%{opacity:0;transform:scale(3.3)}
 }
 .pin.ghost{pointer-events:none;animation:ghostOut .38s ease forwards}
 @keyframes ghostOut{to{opacity:0;scale:.75}}

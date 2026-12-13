@@ -77,7 +77,7 @@ p{margin:12px 0;color:#5b5b5b;white-space:pre-wrap;overflow-wrap:anywhere;line-h
 .readbar button{padding:7px}
 #page{width:48px;text-align:center;background:white;border:1px solid var(--line);border-radius:6px;padding:3px;margin-right:6px;appearance:textfield;-moz-appearance:textfield}
 #page::-webkit-inner-spin-button{appearance:none}
-#viewport{flex:1;overflow:auto;padding:18px 0 38px;scrollbar-width:thin;overflow-anchor:none;scrollbar-gutter:stable}
+#viewport{flex:1;overflow:auto;padding:18px 0 38px;scrollbar-width:thin;overflow-anchor:none;scrollbar-gutter:stable;position:relative}
 #paper{position:relative;margin:auto;background:white;box-shadow:0 2px 14px #2828280c}
 #paper canvas{width:100%;height:100%;display:block}
 .loading,.empty{padding:55px 20px;text-align:center;color:#828282}
@@ -151,11 +151,6 @@ dialog::backdrop{background:#2e2e2e2c;backdrop-filter:blur(4px)}
 .key{background:#fbfbfb;white-space:nowrap;border-radius:5px}
 @media(max-width:480px){.readbar button{padding:5px}.readbar svg{width:16px}.readbar #page{width:40px}.hero .buttons{gap:6px}.hero{padding:20px 16px}.mini .pin span{font-size:10px}}
 
-/* v0.5 · 拖拽翻页：整页绕书脊转，松手不过半就弹回 */
-#paper.flipping{perspective:2400px;perspective-origin:50% 50%}
-#paper .flip{position:absolute;inset:0;z-index:2;transform-origin:left center;transform-style:preserve-3d;will-change:transform;backface-visibility:hidden;box-shadow:0 12px 44px #24486a2e}
-#paper .flip[data-dir="-1"]{transform-origin:right center}
-#paper .flip canvas{width:100%;height:100%;display:block}
-#paper .flip:after{content:'';position:absolute;inset:0;pointer-events:none;opacity:var(--shade,0);background:linear-gradient(90deg,rgba(18,38,58,.5),rgba(18,38,58,0) 45%)}
-#paper .flip[data-dir="-1"]:after{background:linear-gradient(270deg,rgba(18,38,58,.5),rgba(18,38,58,0) 45%)}
-#paper .flip-under{position:absolute;inset:0;display:block}
+/* v0.9 · 翻页过场：旧页快照滑出 + 新页滑入 */
+.turn-ghost{background:#fff;box-shadow:0 2px 16px #244d7310;will-change:transform,opacity}
+.turn-ghost canvas{width:100%;height:100%;display:block}

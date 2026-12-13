@@ -63,7 +63,7 @@ function bindPDF(){
  let timer
  resizer=new ResizeObserver(()=>{const fit=vp.clientWidth+'x'+vp.clientHeight;if(fit===vp.dataset.fit)return;vp.dataset.fit=fit;clearTimeout(timer);timer=setTimeout(paintPDF,65)})
  resizer.observe(vp)
- bindFlip()
+ bindTurn()
  const reader=vp.closest('#reader'),bar=reader.querySelector('.readbar')
  let lastY=vp.scrollTop
  const wake=()=>reader.classList.remove('quiet')
@@ -93,7 +93,7 @@ function bindPDF(){
   f.hidden=false;f.style.left=Math.max(6,Math.min(innerWidth-f.offsetWidth-8,box.left))+'px';f.style.top=Math.max(65,box.top-51)+'px'
  },0)
 }
-function movePage(n,remember=true,ratio=0){
+function movePage(n,remember=true,ratio=0,dir=0){
  if(!Number.isInteger(n)||n<1||n>746){if($('#page'))$('#page').value=pageNum;return}
  rememberReading(pageNum)
  if(remember&&pageNum!==n)backPages.push({pageNum,scrollYratio,focusId})
@@ -105,7 +105,8 @@ function movePage(n,remember=true,ratio=0){
   $('#page').value=n
   $('[data-a="mark"]').classList.toggle('marked',state.bookmarks.includes(n))
   $('#location').textContent=locationName()
-  paintPDF();drawGraph()
+  if(dir)pageTurnAnimate(dir);else paintPDF()
+  drawGraph()
  }
  if(panel==='info')info()
  if(panel==='chat')chatContext()
@@ -135,146 +136,63 @@ $('#file').onchange=async e=>{
  await pdfReady;paintPDF()
 }
 
-// —— v0.7 拖拽翻页：指针跟手（acos 映射）+ 自适应条数 + 圆柱卷曲 + 弹簧回弹 ——
-let flip=null
-const FLIP_MIN=14
-function stripCount(w){return Math.max(14,Math.min(34,Math.round(w/16)))}
-function angleFromDx(dx,pw){const r=Math.min(1,Math.abs(dx)/Math.max(1,pw));return Math.acos(1-r)*180/Math.PI}
-function flipAngle(a){
- const f=flip
- if(!f)return
- f.angle=a
- const sign=f.dir===1?-1:1
- const n=f.strips.length
- const curl=Math.min(a*.68,74),base=a-curl,step=curl/n
- const lift=Math.min(1,a/110)
- for(let k=0;k<n;k++){
-  const el=f.strips[k]
-  el.style.transform='rotateY('+(sign*(k?step:base)).toFixed(2)+"deg)"
-  const mid=Math.sin(Math.PI*(k+1)/(n+1))
-  el.style.setProperty('--shade',(Math.min(.75,(a/180))*(.22+.78*mid)).toFixed(3))
- }
- f.el.style.boxShadow=(8+34*lift).toFixed(1)+'px '+(16+54*lift).toFixed(1)+'px '+(20+60*lift).toFixed(1)+'px rgba(20,50,82,'+(.16+.34*lift).toFixed(2)+')'
-}
-function buildSheet(src,w,h,dir){
- const wrap=document.createElement('div')
- wrap.className='flip';wrap.dataset.dir=String(dir)
- wrap.style.cssText='width:'+w+'px;height:'+h+'px'
- const n=stripCount(w),sw=w/n,kf=src.width/Math.max(1,w),cw=Math.max(1,Math.round(sw*kf))
- const strips=[]
- let parent=wrap
- for(let k=0;k<n;k++){
-  const i=dir===1?k:n-1-k
-  const el=document.createElement('div')
-  el.className='strip'
-  el.style.width=sw+'px'
-  el.style.transformOrigin=(dir===1?'0% 50%':'100% 50%')
-  if(k===0) el.style[dir===1?'left':'right']='0px'
-  else el.style[dir===1?'left':'right']='100%'
-  const c=document.createElement('canvas')
-  c.width=cw;c.height=src.height
-  c.getContext('2d').drawImage(src,Math.round(i*sw*kf),0,cw,src.height,0,0,cw,src.height)
-  el.appendChild(c)
-  parent.appendChild(el);parent=el
-  strips.push(el)
- }
- return {wrap,strips}
-}
-async function flipRender(n){
- await pdfReady
- const page=await pdf.getPage(n),nat=page.getViewport({scale:1})
- const scale=Math.min(870,Math.max(310,$('#viewport').clientWidth-44))*bookScale/nat.width
- const vp=page.getViewport({scale}),dpr=Math.max(1.5,Math.min(2,devicePixelRatio))
- const c=document.createElement('canvas')
- c.width=Math.round(vp.width*dpr);c.height=Math.round(vp.height*dpr)
- c.className='flip-under'
- await page.render({canvasContext:c.getContext('2d'),viewport:vp,transform:[dpr,0,0,dpr,0,0]}).promise
- return c
-}
-function flipBegin(dir,dx){
+// —— v0.9 翻页：稳定 + 丝滑过场（旧页滑出、新页滑入），去掉指针卷边 ——
+let turning=false
+async function pageTurnAnimate(dir){
  const p=$('#paper'),vp=$('#viewport')
- if(!p||!vp||flip)return null
- const cv=p.querySelector('canvas'),target=pageNum+dir
- if(!cv||target<1||target>746)return null
- const w=cv.style.width||cv.offsetWidth+'px',h=cv.style.height||cv.offsetHeight+'px'
- const under=document.createElement('canvas')
- under.className='flip-under';under.width=cv.width;under.height=cv.height
- const sheet=buildSheet(cv,cv.offsetWidth||parseFloat(w),cv.offsetHeight||parseFloat(h),dir)
- const el=sheet.wrap
- p.classList.add('flipping')
- p.insertBefore(under,p.firstChild)
- p.appendChild(el)
- flip={el,under,front:cv,dir,angle:0,target,strips:sheet.strips,w:cv.width,h:cv.height}
- vp.style.userSelect='none'
- flipAngle(angleFromDx(dx,p.clientWidth))
- const token=flip
- flipRender(target).then(c=>{
-  if(flip!==token)return
-  c.style.width=w;c.style.height=h
-  token.under.replaceWith(c);token.under=c
- }).catch(()=>{})
- return flip
-}
-function flipDetach(commit){
- const p=$('#paper'),vp=$('#viewport'),f=flip
- flip=null
- if(!f||!p)return
- f.under?.remove()
- f.el.remove()
- p.classList.remove('flipping')
- if(vp)vp.style.removeProperty('user-select')
- if(commit)return
- if(f.front&&!p.querySelector('canvas'))p.insertBefore(f.front,p.firstChild)
-}
-function flipEnd(vx){
- const f=flip
- if(!f)return
- const done=Math.abs(f.angle)>=52||Math.abs(vx)>.5
- const to=done?180:0,from=f.angle,t0=performance.now(),dur=done?420:380
- const c1=1.70158,c3=c1+1
- const step=now=>{
-  if(flip!==f)return
-  const t=Math.min(1,(now-t0)/dur)
-  let e
-  if(done)e=t*t*t
-  else{const q=t-1;e=1+c3*q*q*q+c1*q*q}
-  flipAngle(from+(to-from)*e)
-  if(t<1)requestAnimationFrame(step)
-  else{const tg=f.target;flipDetach(done);if(done)movePage(tg)}
+ if(!p||!vp)return
+ if(turning)return paintPDF()
+ turning=true
+ const oldCv=p.querySelector('canvas')
+ let ghost=null
+ if(oldCv){
+  ghost=document.createElement('div');ghost.className='turn-ghost'
+  ghost.style.cssText='position:absolute;z-index:3;pointer-events:none;left:'+p.offsetLeft+'px;top:'+p.offsetTop+'px;width:'+p.offsetWidth+'px;height:'+p.offsetHeight+'px'
+  const gcv=document.createElement('canvas');gcv.width=oldCv.width;gcv.height=oldCv.height
+  gcv.getContext('2d').drawImage(oldCv,0,0)
+  ghost.appendChild(gcv)
+  vp.appendChild(ghost)
  }
- requestAnimationFrame(step)
+ await paintPDF()
+ if(ghost){
+  const a=ghost.animate([
+   {transform:'translateX(0) rotate(0deg)',opacity:1},
+   {transform:'translateX('+(-dir*80)+'px) rotate('+(-dir*2.5)+'deg)',opacity:0}
+  ],{duration:300,easing:'cubic-bezier(.45,0,.65,1)'})
+  a.onfinish=()=>ghost.remove()
+ }
+ p.animate([
+  {transform:'translateX('+(dir*56)+'px)',opacity:0},
+  {transform:'translateX(0)',opacity:1}
+ ],{duration:340,easing:'cubic-bezier(.2,.7,.3,1)'})
+ turning=false
 }
-function bindFlip(){
+function pageTurn(dir){if(!turning)movePage(pageNum+dir,false,0,dir)}
+function bindTurn(){
  const vp=$('#viewport')
- if(!vp||vp.dataset.flipBound)return
- vp.dataset.flipBound='1'
+ if(!vp||vp.dataset.turnBound)return
+ vp.dataset.turnBound='1'
  let down=null
  vp.addEventListener('pointerdown',e=>{
-  if(e.button!==0||flip)return
-  if(!browse&&!getSelection().isCollapsed)return
-  down={x:e.clientX,lastX:e.clientX,vx:0,lastT:performance.now(),id:e.pointerId}
+  if(e.button!==0||turning)return
+  down={x:e.clientX,y:e.clientY,t:performance.now()}
  },true)
- vp.addEventListener('pointermove',e=>{
+ vp.addEventListener('pointerup',e=>{
   if(!down)return
-  if(!flip){
-   const dx=e.clientX-down.x,dy=e.clientY-down.y
-   if(Math.abs(dx)<FLIP_MIN||Math.abs(dx)<Math.abs(dy)*1.4)return
-   const dir=dx<0?1:-1
-   if(!flipBegin(dir,Math.abs(dx)))return
-   try{vp.setPointerCapture(down.id)}catch(err){}
-  }
-  e.preventDefault()
-  const now=performance.now(),dt=Math.max(16,now-down.lastT)
-  down.vx=(e.clientX-down.lastX)/dt
-  down.lastX=e.clientX;down.lastT=now
-  flipAngle(angleFromDx(e.clientX-down.x,flip.el.offsetWidth))
- },true)
- const up=()=>{
-  if(!down)return
-  const vx=down.vx
+  const dx=e.clientX-down.x,dy=e.clientY-down.y,dt=performance.now()-down.t
   down=null
-  if(flip)flipEnd(vx)
- }
- vp.addEventListener('pointerup',up,true)
- vp.addEventListener('pointercancel',up,true)
+  if(turning)return
+  // 1) 明显横向滑动 → 翻页（优先于文字选中，滑动手势不选字）
+  if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.2){
+   if(!browse)getSelection()?.removeAllRanges()
+   return pageTurn(dx<0?1:-1)
+  }
+  // 2) 点两侧翻页
+  if(!browse&&!getSelection().isCollapsed)return
+  const pp=document.querySelector('#paper'),pr=pp?pp.getBoundingClientRect():vp.getBoundingClientRect()
+  const fx=(e.clientX-pr.left)/pr.width
+  if(dt<500&&Math.abs(dx)<6&&Math.abs(dy)<6){
+   if(fx<.16)pageTurn(-1);else if(fx>.84)pageTurn(1)
+  }
+ },true)
 }

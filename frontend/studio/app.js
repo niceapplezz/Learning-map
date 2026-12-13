@@ -116,7 +116,7 @@ const act={
  ...Object.fromEntries([...Object.keys(links),'reader','split'].map(s=>[s,()=>go(s)])),
  wake:()=>$('#reader')?.classList.remove('quiet'),close:closeSide,toc,fullsearch:term=>fullSearch(term||''),hit:n=>{findTerm=$('#fulltext').value.trim();movePage(+n);if(innerWidth<=760)closeSide()},esc:()=>$('dialog').close(),file:()=>$('#file').click(),
  page:n=>{closeSide();movePage(+n)},source:n=>{if(panel!=='chat')closeSide();movePage(+n)},
- return:restorePage,next:()=>movePage(pageNum+1,false),prev:()=>movePage(pageNum-1,false),mark:toggleMark,browse:()=>setBrowse(!browse),
+ return:restorePage,next:()=>pageTurn(1),prev:()=>pageTurn(-1),mark:toggleMark,browse:()=>setBrowse(!browse),
  larger:()=>{bookScale=Math.min(2,bookScale+.15);zoomPDF()},smaller:()=>{bookScale=Math.max(.6,bookScale-.15);zoomPDF()},
  node:i=>{clearTimeout(gClick);const run=()=>{if(+i===focusId)return;nodeStack.push(focusId);focusId=+i;drawGraph();if(panel==='info')info()};if(panel==='info')run();else gClick=setTimeout(run,260)},
  jump:i=>{nodeStack.push(focusId);focusId=+i;drawGraph();info()},

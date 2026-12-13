@@ -144,11 +144,4 @@ body:is([data-screen=reader],[data-screen=split]) .workbar{background:transparen
 body:is([data-screen=reader],[data-screen=split]) .workbar:before,body:is([data-screen=reader],[data-screen=split]) .workbar:after{display:none!important}
 body:is([data-screen=reader],[data-screen=split]) #viewport{scroll-padding-top:58px}
 
-/* v0.7 · 翻页：自适应条数 + 圆柱卷曲 + 投影 + 跟手 */
-#paper.flipping{overflow:visible!important;perspective:1400px;perspective-origin:50% 50%}
-#paper .flip{position:absolute;inset:0;z-index:2;transform-style:preserve-3d;will-change:transform,box-shadow;pointer-events:none}
-#paper .strip{position:absolute;top:0;height:100%;background:#fff;transform-style:preserve-3d;backface-visibility:hidden;will-change:transform;overflow:hidden}
-#paper .strip canvas{display:block;width:100%;height:100%}
-#paper .strip:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--shade,0);background:linear-gradient(90deg,rgba(14,30,50,.72),rgba(255,255,255,.1) 38%,rgba(16,34,54,.06) 64%,rgba(14,30,50,.42))}
-#paper .flip[data-dir="-1"] .strip:after{background:linear-gradient(270deg,rgba(14,30,50,.72),rgba(255,255,255,.1) 38%,rgba(16,34,54,.06) 64%,rgba(14,30,50,.42))}
-#paper .flip-under{position:absolute;inset:0;display:block}
+/* v0.9 · 翻页过场样式并入 style.css 的 .turn-ghost */

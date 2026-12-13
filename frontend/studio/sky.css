@@ -41,7 +41,7 @@ aside{background:linear-gradient(170deg,#f8fcffea,#fffffff5 345px);backdrop-filt
 #arr path{stroke:#82afd1}
 .pin b{border-color:#8dbddf;box-shadow:0 0 0 4px #f7fbff}
 .live b,.core b{background:#98c9f0;border-color:white;outline-color:#84b7de}
-.core b{box-shadow:0 0 0 9px #a4d7fd38,0 2px 20px #69b6ef45}
+.core b{box-shadow:0 0 0 4px #f7fbff,0 2px 18px #69b6ef33}
 .leaf,.leaf:hover{background:var(--sky-ring);box-shadow:0 0 0 4px #e2f2ff}
 .leaf:before{background:var(--sky-line)}
 .user{background:var(--sky);color:var(--ink)}

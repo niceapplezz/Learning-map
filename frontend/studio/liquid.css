@@ -102,27 +102,29 @@ body:is([data-screen=reader],[data-screen=split]) aside{margin:0;border-radius:0
 .switch[data-thumb] .on,.switch[data-thumb] .on:hover,.tabs[data-thumb] .on,.tabs[data-thumb] .on:hover{background:none;box-shadow:none}
 @media(prefers-reduced-motion:reduce){.switch:before,.tabs:before{transition:none}}
 
-/* v0.3 · 地图：蓝线两端贴住节点，白色光条沿线流动（1 秒一次），抵达后目标节点泛蓝光 */
-.world line.edge{stroke:var(--sky-line);stroke-width:1.25;stroke-linecap:round;shape-rendering:geometricPrecision}
+/* v0.4 · 地图：蓝线插进节点最里面那圈，白色渐变光条缓慢流过（3.6 秒一轮），抵达后目标节点缓缓扩出一层淡蓝球壳 */
+.world line.edge{stroke:var(--sky-line);stroke-width:1.05;stroke-linecap:round;shape-rendering:geometricPrecision}
 .world svg{overflow:visible}
-.world .spark{opacity:0;filter:drop-shadow(0 0 3px rgba(190,225,255,.9))}
+.world .spark{opacity:0;filter:drop-shadow(0 0 1px rgba(88,142,198,.55)) drop-shadow(0 0 2.5px rgba(124,188,246,.45))}
 .world .spark rect{fill:url(#fg)}
-.world .spark circle{fill:#fff}
 .world.flowing .spark,.world.flowing .halo{will-change:transform,opacity}
-.world.flowing .spark{animation:flowBar 1s linear infinite}
-.world.flowing .halo{animation:flowHalo 1s linear infinite}
-.world .halo{pointer-events:none;position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;opacity:0;
- background:radial-gradient(circle,rgba(150,205,255,.55),rgba(150,205,255,.16) 52%,rgba(150,205,255,0) 72%)}
+.world.flowing .spark{animation:flowBar 3.6s linear infinite}
+.world.flowing .halo{animation:flowHalo 3.6s linear infinite}
+.world .halo{pointer-events:none;position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;opacity:0;
+ background:radial-gradient(circle,rgba(164,215,253,0) 44%,rgba(164,215,253,.26) 58%,rgba(196,228,255,.6) 69%,rgba(164,215,253,.24) 79%,rgba(164,215,253,0) 90%)}
 @keyframes flowBar{
  0%{transform:translate(var(--x1),var(--y1)) rotate(var(--rot));opacity:0}
- 8%{opacity:1}
- 92%{opacity:1}
+ 5%{opacity:.92}
+ 33%{opacity:.92}
+ 38%{transform:translate(var(--x2),var(--y2)) rotate(var(--rot));opacity:0}
  100%{transform:translate(var(--x2),var(--y2)) rotate(var(--rot));opacity:0}
 }
 @keyframes flowHalo{
- 0%,86%{opacity:0;transform:scale(.35)}
- 91%{opacity:.9;transform:scale(1.02)}
- 100%{opacity:0;transform:scale(1.85)}
+ 0%,37%{opacity:0;transform:scale(.55)}
+ 42%{opacity:.6;transform:scale(.78)}
+ 68%{opacity:.34;transform:scale(1.9)}
+ 88%{opacity:.12;transform:scale(3.1)}
+ 100%{opacity:0;transform:scale(3.8)}
 }
 .pin.ghost{pointer-events:none;animation:ghostOut .38s ease forwards}
 @keyframes ghostOut{to{opacity:0;scale:.75}}

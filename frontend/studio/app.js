@@ -118,7 +118,7 @@ const act={
  page:n=>{closeSide();movePage(+n)},source:n=>{if(panel!=='chat')closeSide();movePage(+n)},
  return:restorePage,next:()=>movePage(pageNum+1,false),prev:()=>movePage(pageNum-1,false),mark:toggleMark,
  larger:()=>{bookScale=Math.min(2,bookScale+.15);zoomPDF()},smaller:()=>{bookScale=Math.max(.6,bookScale-.15);zoomPDF()},
- node:i=>{clearTimeout(gClick);gClick=setTimeout(()=>{if(+i===focusId)return;nodeStack.push(focusId);focusId=+i;drawGraph()},260)},
+ node:i=>{clearTimeout(gClick);const run=()=>{if(+i===focusId)return;nodeStack.push(focusId);focusId=+i;drawGraph();if(panel==='info')info()};if(panel==='info')run();else gClick=setTimeout(run,260)},
  jump:i=>{nodeStack.push(focusId);focusId=+i;drawGraph();info()},
  topic:i=>topic(+i),info,
  backNode:()=>{focusId=nodeStack.pop();drawGraph();info()},

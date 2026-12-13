@@ -125,31 +125,36 @@ $('#file').onchange=async e=>{
  await pdfReady;paintPDF()
 }
 
-// —— v0.6 拖拽翻页：整页切成 10 条，逐条递增角度做出纸张弯曲 ——
+// —— v0.7 拖拽翻页：指针跟手（acos 映射）+ 自适应条数 + 圆柱卷曲 + 弹簧回弹 ——
 let flip=null
-const FLIP_MIN=26,STRIPS=10
+const FLIP_MIN=14
+function stripCount(w){return Math.max(14,Math.min(34,Math.round(w/16)))}
+function angleFromDx(dx,pw){const r=Math.min(1,Math.abs(dx)/Math.max(1,pw));return Math.acos(1-r)*180/Math.PI}
 function flipAngle(a){
  const f=flip
  if(!f)return
  f.angle=a
  const sign=f.dir===1?-1:1
- const curl=Math.min(a*.55,46),base=a-curl,step=curl/STRIPS
- for(let k=0;k<f.strips.length;k++){
-  const el=f.strips[k],mid=Math.sin(Math.PI*(k+1)/(STRIPS+1))
-   /* 嵌套子条继承父条角度：首条吃 base，其余只吃增量，避免角度连乘 */
-   el.style.transform='rotateY('+(sign*(k?step:base)).toFixed(2)+"deg)"
-  el.style.setProperty('--shade',(Math.min(.6,(a/180)*.95)*(.3+.7*mid)).toFixed(3))
+ const n=f.strips.length
+ const curl=Math.min(a*.68,74),base=a-curl,step=curl/n
+ const lift=Math.min(1,a/110)
+ for(let k=0;k<n;k++){
+  const el=f.strips[k]
+  el.style.transform='rotateY('+(sign*(k?step:base)).toFixed(2)+"deg)"
+  const mid=Math.sin(Math.PI*(k+1)/(n+1))
+  el.style.setProperty('--shade',(Math.min(.75,(a/180))*(.22+.78*mid)).toFixed(3))
  }
+ f.el.style.boxShadow=(8+34*lift).toFixed(1)+'px '+(16+54*lift).toFixed(1)+'px '+(20+60*lift).toFixed(1)+'px rgba(20,50,82,'+(.16+.34*lift).toFixed(2)+')'
 }
 function buildSheet(src,w,h,dir){
  const wrap=document.createElement('div')
  wrap.className='flip';wrap.dataset.dir=String(dir)
  wrap.style.cssText='width:'+w+'px;height:'+h+'px'
- const sw=w/STRIPS,kf=src.width/Math.max(1,w),cw=Math.max(1,Math.round(sw*kf))
+ const n=stripCount(w),sw=w/n,kf=src.width/Math.max(1,w),cw=Math.max(1,Math.round(sw*kf))
  const strips=[]
  let parent=wrap
- for(let k=0;k<STRIPS;k++){
-  const i=dir===1?k:STRIPS-1-k
+ for(let k=0;k<n;k++){
+  const i=dir===1?k:n-1-k
   const el=document.createElement('div')
   el.className='strip'
   el.style.width=sw+'px'
@@ -191,7 +196,7 @@ function flipBegin(dir,dx){
  p.appendChild(el)
  flip={el,under,front:cv,dir,angle:0,target,strips:sheet.strips,w:cv.width,h:cv.height}
  vp.style.userSelect='none'
- flipAngle(Math.min(180,Math.abs(dx)/Math.max(1,p.clientWidth)*180))
+ flipAngle(angleFromDx(dx,p.clientWidth))
  const token=flip
  flipRender(target).then(c=>{
   if(flip!==token)return
@@ -214,14 +219,18 @@ function flipDetach(commit){
 function flipEnd(vx){
  const f=flip
  if(!f)return
- const done=Math.abs(f.angle)>=55||Math.abs(vx)>.55
- const from=f.angle,to=done?180:0,ms=done?330:280,t0=performance.now()
+ const done=Math.abs(f.angle)>=52||Math.abs(vx)>.5
+ const to=done?180:0,from=f.angle,t0=performance.now(),dur=done?420:380
+ const c1=1.70158,c3=c1+1
  const step=now=>{
   if(flip!==f)return
-  const k=Math.min(1,(now-t0)/ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2
+  const t=Math.min(1,(now-t0)/dur)
+  let e
+  if(done)e=t*t*t
+  else{const q=t-1;e=1+c3*q*q*q+c1*q*q}
   flipAngle(from+(to-from)*e)
-  if(k<1)requestAnimationFrame(step)
-  else{const t=f.target;flipDetach(done);if(done)movePage(t)}
+  if(t<1)requestAnimationFrame(step)
+  else{const tg=f.target;flipDetach(done);if(done)movePage(tg)}
  }
  requestAnimationFrame(step)
 }
@@ -248,7 +257,7 @@ function bindFlip(){
   const now=performance.now(),dt=Math.max(16,now-down.lastT)
   down.vx=(e.clientX-down.lastX)/dt
   down.lastX=e.clientX;down.lastT=now
-  flipAngle(Math.min(180,Math.abs(e.clientX-down.x)/Math.max(1,flip.el.offsetWidth)*180))
+  flipAngle(angleFromDx(e.clientX-down.x,flip.el.offsetWidth))
  },true)
  const up=()=>{
   if(!down)return

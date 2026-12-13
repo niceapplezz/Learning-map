@@ -130,3 +130,25 @@ body:is([data-screen=reader],[data-screen=split]) aside{margin:0;border-radius:0
 .pin.ghost{pointer-events:none;animation:ghostOut .38s ease forwards}
 @keyframes ghostOut{to{opacity:0;scale:.75}}
 @media(prefers-reduced-motion:reduce){.world.flowing .spark,.world.flowing .halo,.pin.ghost{animation:none}}
+/* v0.6 · 阅读区铺到窗口顶，玻璃浮在上面 */
+body:is([data-screen=reader],[data-screen=split]) main{height:100dvh;margin-top:calc(-1*var(--top))}
+body:is([data-screen=reader],[data-screen=split]) .work{position:relative}
+body:is([data-screen=reader],[data-screen=split]) .views{position:absolute;inset:0}
+body:is([data-screen=reader],[data-screen=split]) .workbar{position:relative;z-index:4;margin-top:var(--top)}
+body:is([data-screen=reader],[data-screen=split]) .readbar{top:calc(var(--top) + 3px)}
+body:is([data-screen=reader],[data-screen=split]) #viewport{padding-top:calc(var(--top) + 59px);scroll-padding-top:calc(var(--top) + 74px)}
+body[data-screen=split] .graphbar{top:calc(var(--top) + 64px)}
+body[data-screen=split] #plane{inset:calc(var(--top) + 118px) 0 62px}
+/* v0.6 纸张显示到顶：阅读/分屏下顶端不再是实色条带，纸张从药丸下面透上来 */
+body:is([data-screen=reader],[data-screen=split]) .workbar{background:transparent!important;border-bottom:0!important;backdrop-filter:none!important;box-shadow:none!important}
+body:is([data-screen=reader],[data-screen=split]) .workbar:before,body:is([data-screen=reader],[data-screen=split]) .workbar:after{display:none!important}
+body:is([data-screen=reader],[data-screen=split]) #viewport{scroll-padding-top:58px}
+
+/* v0.6 · 翻页：把整页切成 10 条，逐条加一点角度，纸就弯了 */
+#paper.flipping{overflow:visible!important;perspective:2000px;perspective-origin:50% 50%}
+#paper .flip{position:absolute;inset:0;z-index:2;transform-style:preserve-3d}
+#paper .strip{position:absolute;top:0;height:100%;background:#fff;transform-style:preserve-3d;backface-visibility:hidden;will-change:transform;overflow:hidden}
+#paper .strip canvas{display:block;width:100%;height:100%}
+#paper .strip:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--shade,0);background:linear-gradient(90deg,rgba(16,34,54,.7),rgba(16,34,54,.05))}
+#paper .flip[data-dir="-1"] .strip:after{background:linear-gradient(270deg,rgba(16,34,54,.7),rgba(16,34,54,.05))}
+#paper .flip-under{position:absolute;inset:0;display:block}

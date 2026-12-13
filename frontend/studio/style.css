@@ -148,3 +148,12 @@ dialog::backdrop{background:#2e2e2e2c;backdrop-filter:blur(4px)}
 
 .key{background:#fbfbfb;white-space:nowrap;border-radius:5px}
 @media(max-width:480px){.readbar button{padding:5px}.readbar svg{width:16px}.readbar #page{width:40px}.hero .buttons{gap:6px}.hero{padding:20px 16px}.mini .pin span{font-size:10px}}
+
+/* v0.5 · 拖拽翻页：整页绕书脊转，松手不过半就弹回 */
+#paper.flipping{perspective:2400px;perspective-origin:50% 50%}
+#paper .flip{position:absolute;inset:0;z-index:2;transform-origin:left center;transform-style:preserve-3d;will-change:transform;backface-visibility:hidden;box-shadow:0 12px 44px #24486a2e}
+#paper .flip[data-dir="-1"]{transform-origin:right center}
+#paper .flip canvas{width:100%;height:100%;display:block}
+#paper .flip:after{content:'';position:absolute;inset:0;pointer-events:none;opacity:var(--shade,0);background:linear-gradient(90deg,rgba(18,38,58,.5),rgba(18,38,58,0) 45%)}
+#paper .flip[data-dir="-1"]:after{background:linear-gradient(270deg,rgba(18,38,58,.5),rgba(18,38,58,0) 45%)}
+#paper .flip-under{position:absolute;inset:0;display:block}

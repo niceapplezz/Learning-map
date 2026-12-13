@@ -63,6 +63,7 @@ function bindPDF(){
  let timer
  resizer=new ResizeObserver(()=>{const fit=vp.clientWidth+'x'+vp.clientHeight;if(fit===vp.dataset.fit)return;vp.dataset.fit=fit;clearTimeout(timer);timer=setTimeout(paintPDF,65)})
  resizer.observe(vp)
+ bindFlip()
  const reader=vp.closest('#reader'),bar=reader.querySelector('.readbar')
  let lastY=vp.scrollTop
  const wake=()=>reader.classList.remove('quiet')
@@ -122,4 +123,110 @@ $('#file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return
  pdfReady=openPDF(file).catch(e=>toast(e.message))
  await pdfReady;paintPDF()
+}
+
+// —— v0.5 拖拽翻页 ——
+let flip=null
+const FLIP_MIN=26
+function flipAngle(a){
+ const f=flip
+ if(!f)return
+ f.angle=a
+ f.el.style.transform='rotateY('+((f.dir===1?-1:1)*a).toFixed(2)+'deg)'
+ f.el.style.setProperty('--shade',String(Math.min(.5,a/180*.85).toFixed(3)))
+}
+async function flipRender(n){
+ await pdfReady
+ const page=await pdf.getPage(n),nat=page.getViewport({scale:1})
+ const scale=Math.min(870,Math.max(310,$('#viewport').clientWidth-44))*bookScale/nat.width
+ const vp=page.getViewport({scale}),dpr=Math.max(1.5,Math.min(2,devicePixelRatio))
+ const c=document.createElement('canvas')
+ c.width=Math.round(vp.width*dpr);c.height=Math.round(vp.height*dpr)
+ c.className='flip-under'
+ await page.render({canvasContext:c.getContext('2d'),viewport:vp,transform:[dpr,0,0,dpr,0,0]}).promise
+ return c
+}
+function flipBegin(dir,dx){
+ const p=$('#paper'),vp=$('#viewport')
+ if(!p||!vp||flip)return null
+ const cv=p.querySelector('canvas'),target=pageNum+dir
+ if(!cv||target<1||target>746)return null
+ const w=cv.style.width||cv.offsetWidth+'px',h=cv.style.height||cv.offsetHeight+'px'
+ const under=document.createElement('canvas')
+ under.className='flip-under';under.width=cv.width;under.height=cv.height
+ const el=document.createElement('div')
+ el.className='flip';el.dataset.dir=String(dir)
+ el.style.width=w;el.style.height=h
+ p.classList.add('flipping')
+ p.insertBefore(under,p.firstChild)
+ p.appendChild(el)
+ el.appendChild(cv)
+ flip={el,under,front:cv,dir,angle:0,target}
+ vp.style.userSelect='none'
+ flipAngle(Math.min(180,Math.abs(dx)/Math.max(1,p.clientWidth)*180))
+ const token=flip
+ flipRender(target).then(c=>{
+  if(flip!==token)return
+  c.style.width=w;c.style.height=h
+  token.under.replaceWith(c);token.under=c
+ }).catch(()=>{})
+ return flip
+}
+function flipDetach(commit){
+ const p=$('#paper'),vp=$('#viewport'),f=flip
+ flip=null
+ if(!f||!p)return
+ f.under?.remove()
+ f.el.remove()
+ p.classList.remove('flipping')
+ if(vp)vp.style.removeProperty('user-select')
+ if(!commit&&f.front&&!p.querySelector('canvas'))p.insertBefore(f.front,p.firstChild)
+}
+function flipEnd(vx){
+ const f=flip
+ if(!f)return
+ const done=Math.abs(f.angle)>=55||Math.abs(vx)>.55
+ const from=f.angle,to=done?180:0,ms=done?330:280,t0=performance.now()
+ const step=now=>{
+  if(flip!==f)return
+  const k=Math.min(1,(now-t0)/ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2
+  flipAngle(from+(to-from)*e)
+  if(k<1)requestAnimationFrame(step)
+  else{const t=f.target;flipDetach(done);if(done)movePage(t)}
+ }
+ requestAnimationFrame(step)
+}
+function bindFlip(){
+ const vp=$('#viewport')
+ if(!vp||vp.dataset.flipBound)return
+ vp.dataset.flipBound='1'
+ let down=null
+ vp.addEventListener('pointerdown',e=>{
+  if(e.button!==0||flip)return
+  if(!getSelection().isCollapsed)return
+  down={x:e.clientX,lastX:e.clientX,vx:0,lastT:performance.now(),id:e.pointerId}
+ },true)
+ vp.addEventListener('pointermove',e=>{
+  if(!down)return
+  if(!flip){
+   const dx=e.clientX-down.x,dy=e.clientY-down.y
+   if(Math.abs(dx)<FLIP_MIN||Math.abs(dx)<Math.abs(dy)*1.4)return
+   const dir=dx<0?1:-1
+   if(!flipBegin(dir,Math.abs(dx)))return
+   try{vp.setPointerCapture(down.id)}catch(err){}
+  }
+  e.preventDefault()
+  const now=performance.now(),dt=Math.max(16,now-down.lastT)
+  down.vx=(e.clientX-down.lastX)/dt
+  down.lastX=e.clientX;down.lastT=now
+  flipAngle(Math.min(180,Math.abs(e.clientX-down.x)/Math.max(1,flip.el.offsetWidth)*180))
+ },true)
+  const up=()=>{
+   if(!down)return
+   const vx=down.vx
+   down=null
+   if(flip)flipEnd(vx)
+  }
+  vp.addEventListener('pointerup',up,true)
+  vp.addEventListener('pointercancel',up,true)
 }

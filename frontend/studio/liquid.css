@@ -105,13 +105,13 @@ body:is([data-screen=reader],[data-screen=split]) aside{margin:0;border-radius:0
 /* v0.4 · 地图：蓝线插进节点最里面那圈，白色渐变光条缓慢流过（3.6 秒一轮），抵达后目标节点缓缓扩出一层淡蓝球壳 */
 .world line.edge{stroke:var(--sky-line);stroke-width:1.05;stroke-linecap:round;shape-rendering:geometricPrecision}
 .world svg{overflow:visible}
-.world .spark{opacity:0;filter:drop-shadow(0 0 1px rgba(88,142,198,.55)) drop-shadow(0 0 2.5px rgba(124,188,246,.45))}
+.world .spark{opacity:0;filter:drop-shadow(0 0 1px rgba(135,189,231,.8)) drop-shadow(0 0 3px rgba(135,189,231,.42))}
 .world .spark rect{fill:url(#fg)}
 .world.flowing .spark,.world.flowing .halo{will-change:transform,opacity}
 .world.flowing .spark{animation:flowBar 3.6s linear infinite}
 .world.flowing .halo{animation:flowHalo 3.6s linear infinite}
-.world .halo{pointer-events:none;position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;opacity:0;
- background:radial-gradient(circle,rgba(164,215,253,0) 0 58%,rgba(164,215,253,.3) 68%,rgba(208,236,255,.8) 74%,rgba(164,215,253,.28) 80%,rgba(164,215,253,0) 88%)}
+.world .halo{pointer-events:none;position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;opacity:0;
+ background:radial-gradient(circle,rgba(116,176,226,.92) 0%,rgba(135,189,231,.82) 32%,rgba(135,189,231,.5) 58%,rgba(135,189,231,0) 86%)}
 @keyframes flowBar{
   0%{transform:translate(var(--x1),var(--y1)) rotate(var(--rot));opacity:0}
   4%{opacity:.9}
@@ -120,11 +120,12 @@ body:is([data-screen=reader],[data-screen=split]) aside{margin:0;border-radius:0
   100%{transform:translate(var(--x2),var(--y2)) rotate(var(--rot));opacity:0}
 }
 @keyframes flowHalo{
-  0%,60%{opacity:0;transform:scale(.5)}
-  66%{opacity:.5;transform:scale(.78)}
-  80%{opacity:.36;transform:scale(1.7)}
-  92%{opacity:.12;transform:scale(2.7)}
-  100%{opacity:0;transform:scale(3.3)}
+  0%,60%{opacity:0;transform:scale(.18)}
+  64%{opacity:.85;transform:scale(.42)}
+  74%{opacity:.74;transform:scale(.68)}
+  86%{opacity:.46;transform:scale(.88)}
+  96%{opacity:.12;transform:scale(.98)}
+  100%{opacity:0;transform:scale(1.02)}
 }
 .pin.ghost{pointer-events:none;animation:ghostOut .38s ease forwards}
 @keyframes ghostOut{to{opacity:0;scale:.75}}

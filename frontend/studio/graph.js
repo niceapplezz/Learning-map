@@ -90,7 +90,7 @@ function drawGraph(reset=true,animate=true){
  if(ok)for(const j of ghostIds)cur.set(j,prev.get(j))
  const angle=(A,B)=>Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI
  const delay=k=>'-'+(((k*.83)%T).toFixed(2))+'s'
- let markup='<svg><defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff" stop-opacity=".5"/><stop offset=".52" stop-color="#fff" stop-opacity="1"/><stop offset=".74" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
+ let markup='<svg><defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#87bde7" stop-opacity="0"/><stop offset=".28" stop-color="#87bde7" stop-opacity=".55"/><stop offset=".5" stop-color="#dcefff" stop-opacity="1"/><stop offset=".72" stop-color="#87bde7" stop-opacity=".55"/><stop offset="1" stop-color="#87bde7" stop-opacity="0"/></linearGradient></defs>'
  const haloDelay=new Map(),sparkPairs=[]
  edges.forEach(([a,b],k)=>{
   const A=cur.get(a),B=cur.get(b)
@@ -138,8 +138,7 @@ function drawGraph(reset=true,animate=true){
   setTimeout(()=>plane.querySelectorAll('.pin.ghost').forEach(n=>n.remove()),460)
  }
  if(!ok||!animate){settle();transformGraph();return}
- const starts=new Map(cur)
- const nodes=[...coords.keys()].map(j=>[j,plane.querySelector('.pin[data-id="'+j+'"]:not(.ghost)'),starts.get(j)]).filter(n=>n[1]&&n[2])
+ const nodes=[...coords.keys()].map(j=>[j,plane.querySelector('.pin[data-id="'+j+'"]:not(.ghost)')]).filter(n=>n[1])
  const lines=[...plane.querySelectorAll('line.edge')].map(l=>({l,a:+l.dataset.a,b:+l.dataset.b}))
  const t0=performance.now(),span=620,ease=t=>t<.5?16*t*t*t*t*t:1-Math.pow(-2*t+2,5)/2
  cancelAnimationFrame(gAnim)
@@ -147,7 +146,7 @@ function drawGraph(reset=true,animate=true){
   const k=Math.min(1,(now-t0)/span),e=ease(k),pos=new Map()
   for(const [j,p] of cur){const q=coords.get(j)||p;pos.set(j,[p[0]+(q[0]-p[0])*e,p[1]+(q[1]-p[1])*e])}
   gLive=pos
-  for(const [j,n,s] of nodes){const q=pos.get(j)||s;n.style.transform='translate(-50%,-50%) translate('+(q[0]-s[0]).toFixed(1)+'px,'+(q[1]-s[1]).toFixed(1)+'px)'}
+  for(const [j,n] of nodes){const q=pos.get(j);if(!q)continue;n.style.left=q[0].toFixed(1)+'px';n.style.top=q[1].toFixed(1)+'px'}
   for(const {l,a,b} of lines){const A=pos.get(a),B=pos.get(b);if(!A||!B)continue;const [x1,y1,x2,y2]=cut(A,B);l.setAttribute('x1',x1.toFixed(1));l.setAttribute('y1',y1.toFixed(1));l.setAttribute('x2',x2.toFixed(1));l.setAttribute('y2',y2.toFixed(1))}
   if(k<1)gAnim=requestAnimationFrame(step);else settle()
  })

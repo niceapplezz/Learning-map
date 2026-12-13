@@ -155,9 +155,7 @@ dialog::backdrop{background:#2e2e2e2c;backdrop-filter:blur(4px)}
 .turn-ghost{background:#fff;box-shadow:0 2px 16px #244d7310;will-change:transform,opacity}
 .turn-ghost canvas{width:100%;height:100%;display:block}
 
-/* v0.10 · 档案：标签带计数、列表包进卡片、切换不再整页刷新 */
-.tabs b{font-weight:600;font-size:11px;background:#f0f0f0;color:#777;border-radius:20px;padding:0 7px;line-height:17px}
-.tabs .on b{background:#ffffffd9;color:var(--b);box-shadow:0 1px 2px #00000014}
+/* v0.10 · 档案：列表包进卡片、切换不再整页刷新 */
 .panel{background:white;border:1px solid var(--line);border-radius:18px;padding:4px 27px 10px;min-height:260px}
 .panelHead{display:flex;align-items:baseline;justify-content:space-between;padding:16px 0 10px;margin-bottom:4px;border-bottom:1px solid #f0f0f0}
 .panelHead h2{font-size:17px}

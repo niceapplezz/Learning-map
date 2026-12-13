@@ -51,7 +51,7 @@ function archiveList(){
 }
 function archive(){
  const counts=archiveCounts()
- return '<div class="wrap">'+sectionHead('学习档案',B('note',icon('pencil')+' 新建笔记','','white'))+'<div class="tabs">'+Object.entries(ARCHIVE_TABS).map(([k,v])=>B('archiveTab',v+'<b>'+counts[k]+'</b>',k,archiveTab===k?'on':'')).join('')+'</div><div class="panel"><div class="panelHead"><h2>'+ARCHIVE_TABS[archiveTab]+'</h2><small>'+counts[archiveTab]+' 条记录</small></div><div id="archiveList">'+archiveList()+'</div></div></div>'
+ return '<div class="wrap">'+sectionHead('学习档案',B('note',icon('pencil')+' 新建笔记','','white'))+'<div class="tabs">'+Object.entries(ARCHIVE_TABS).map(([k,v])=>B('archiveTab',v,k,archiveTab===k?'on':'')).join('')+'</div><div class="panel"><div class="panelHead"><h2>'+ARCHIVE_TABS[archiveTab]+'</h2><small>'+counts[archiveTab]+' 条记录</small></div><div id="archiveList">'+archiveList()+'</div></div></div>'
 }
 function updateArchivePanel(){
  const counts=archiveCounts()
@@ -59,10 +59,6 @@ function updateArchivePanel(){
  if(head)head.innerHTML='<h2>'+ARCHIVE_TABS[archiveTab]+'</h2><small>'+counts[archiveTab]+' 条记录</small>'
  const list=document.querySelector('#archiveList')
  if(list)list.innerHTML=archiveList()
-}
-function updateArchiveCounts(){
- const counts=archiveCounts()
- document.querySelectorAll('.tabs [data-id] b').forEach(b=>{const k=b.closest('button')?.dataset.id;if(k&&counts[k]!=null)b.textContent=counts[k]})
 }
 function work(){
  return '<div class="work"><div class="bar workbar">'+B('shelf',icon('left')+'<span>书架</span>','','booktitle')+'<small id="location">'+esc(locationName())+'</small><div class="switch">'+[['reader','book','阅读'],['split','split','分屏'],['map','network','地图']].map(([k,ic,l])=>B(k,icon(ic)+l,'',screen===k?'on':'')).join('')+'</div>'+'<div class="readerActions">'+I('note','pencil','写笔记')+I('chat','spark','AI 对话','mobileAI')+'</div>'+'</div><div class="views '+screen+'">'+(screen!=='map'?pdfView():'')+(screen!=='reader'?graphHTML():'')+'</div></div>'
@@ -156,7 +152,7 @@ const act={
   }
   updateArchivePanel()
  },note:()=>editMemo(),memo:j=>editMemo(+j),
- saveMemo:j=>{const text=$('#memo').value.trim();if(!text)return; if(j==='')state.memo.unshift({text,page:pageNum});else state.memo[j].text=text;save();closeSide();selectedText='';if(screen==='archive'){updateArchiveCounts();updateArchivePanel()}toast('笔记已保存')},
+ saveMemo:j=>{const text=$('#memo').value.trim();if(!text)return; if(j==='')state.memo.unshift({text,page:pageNum});else state.memo[j].text=text;save();closeSide();selectedText='';if(screen==='archive')updateArchivePanel();toast('笔记已保存')},
  highlight:()=>{state.highlights.unshift({text:selectedText,page:pageNum,ids:selectionIds});save();selectedText='';paintPDF();toast('高亮已收入学习档案')},
  findmap:()=>{const i=suggestTopic(selectedText);personal=false;go('split');focusId=i<0?pageTopic(pageNum):i;drawGraph();info()},
  search:()=>{$('#q').value='';search();$('dialog').showModal();$('#q').focus()}

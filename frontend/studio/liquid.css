@@ -46,8 +46,8 @@ nav button,#tools button{transition:scale .18s,background-color .18s}
 #pop{width:min(258px,95vw);box-shadow:0 12px 45px -5px #17253f2b,inset 0 0 5px #fafafa,0 0 0 .6px #15161c12}
 dialog{box-shadow:0 24px 105px #20273133,inset 0 0 5px #fff}
 .switch .on{background:#7f86951e;box-shadow:inset 0 1px 2px #1c203410,0 1px 1px #fffc}
-.readbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:2;width:max-content;max-width:calc(100% - 12px);border-radius:32px;padding:5px 10px;--frost:3px;background-color:#ffffff45}
-#viewport{padding-top:72px;scroll-padding-top:74px}
+.readbar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:2;width:max-content;max-width:calc(100% - 12px);border-radius:32px;padding:5px 10px;--frost:3px;background-color:#ffffff45}
+#viewport{padding-bottom:76px;scroll-padding-bottom:78px}
 .readbar #page{background:#ffffff68;border:0;box-shadow:inset 0 1px 3px #15161914,0 1px 1px #fff8;border-radius:22px}
 .readbar small{color:#414246}
 #reader{background:#f5f5f6}
@@ -76,10 +76,10 @@ body:is([data-screen=reader],[data-screen=split]) .readerActions button{display:
 body:is([data-screen=reader],[data-screen=split]) .booktitle{display:flex;position:relative;padding:9px 16px 9px 11px;gap:4px}
 body:is([data-screen=reader],[data-screen=split]) #location{max-width:calc(50vw - 270px)}
 body:is([data-screen=reader],[data-screen=split]) aside{margin:0;border-radius:0}
-.readbar{top:3px;transition:opacity .2s,transform .28s cubic-bezier(.24,.78,.28,1)}
-#viewport{padding-top:60px}
-#reader.quiet .readbar{opacity:0;transform:translate(-50%,-14px) scale(.86);pointer-events:none}
-.wake{position:absolute;top:5px;right:3px;left:auto;background:#ffffffc9;box-shadow:0 1px 5px #0002,inset 0 1px 1px white;border-radius:30px;padding:5px 1px;z-index:3;backdrop-filter:blur(6px);transition:opacity .22s}
+.readbar{bottom:12px;transition:opacity .2s,transform .28s cubic-bezier(.24,.78,.28,1)}
+#viewport{padding-bottom:76px}
+#reader.quiet .readbar{opacity:0;transform:translate(-50%,14px) scale(.86);pointer-events:none}
+.wake{position:absolute;bottom:5px;right:3px;left:auto;background:#ffffffc9;box-shadow:0 1px 5px #0002,inset 0 1px 1px white;border-radius:30px;padding:5px 1px;z-index:3;backdrop-filter:blur(6px);transition:opacity .22s}
 .wake svg{width:15px;height:15px}
 #reader:not(.quiet) .wake{visibility:hidden;opacity:0}
 @container(max-width:930px){body:is([data-screen=reader],[data-screen=split]) #location{display:none}}
@@ -135,13 +135,13 @@ body:is([data-screen=reader],[data-screen=split]) main{height:100dvh;margin-top:
 body:is([data-screen=reader],[data-screen=split]) .work{position:relative}
 body:is([data-screen=reader],[data-screen=split]) .views{position:absolute;inset:0}
 body:is([data-screen=reader],[data-screen=split]) .workbar{position:relative;z-index:4;margin-top:var(--top)}
-body:is([data-screen=reader],[data-screen=split]) .readbar{top:calc(var(--top) + 3px)}
-body:is([data-screen=reader],[data-screen=split]) #viewport{padding-top:calc(var(--top) + 59px);scroll-padding-top:calc(var(--top) + 74px)}
+body:is([data-screen=reader],[data-screen=split]) .readbar{bottom:12px}
+body:is([data-screen=reader],[data-screen=split]) #viewport{padding-bottom:76px;scroll-padding-bottom:78px}
 body[data-screen=split] .graphbar{top:calc(var(--top) + 64px)}
 body[data-screen=split] #plane{inset:calc(var(--top) + 118px) 0 62px}
 /* v0.6 纸张显示到顶：阅读/分屏下顶端不再是实色条带，纸张从药丸下面透上来 */
 body:is([data-screen=reader],[data-screen=split]) .workbar{background:transparent!important;border-bottom:0!important;backdrop-filter:none!important;box-shadow:none!important}
 body:is([data-screen=reader],[data-screen=split]) .workbar:before,body:is([data-screen=reader],[data-screen=split]) .workbar:after{display:none!important}
-body:is([data-screen=reader],[data-screen=split]) #viewport{scroll-padding-top:58px}
+body:is([data-screen=reader],[data-screen=split]) #viewport{scroll-padding-bottom:78px}
 
 /* v0.9 · 翻页过场样式并入 style.css 的 .turn-ghost */

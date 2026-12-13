@@ -17,7 +17,7 @@ async function openPDF(file){
  document.querySelectorAll('.cover img').forEach(el=>el.src=cover)
 }
 function pdfView(){
- return '<section id="reader"><div class="readbar">'+I('toc','sidebar','教材目录')+I('fullsearch','search','搜索全书')+I('return','back','返回上一处')+'<div class="pagebar">'+I('prev','left','上一页')+'<input id="page" type="number" aria-label="PDF 页码" min="1" max="746" value="'+pageNum+'"><small>/ 746</small>'+I('next','right','下一页')+'</div>'+I('smaller','minus','缩小页面')+I('larger','plus','放大页面')+I('mark','star','添加或移除书签',state.bookmarks.includes(pageNum)?'marked':'')+I('browse','eye',browse?'退出浏览模式（恢复文字选中）':'浏览模式（只翻页，不选中文字）',browse?'marked':'')+'</div><button class="wake" data-a="wake" aria-label="显示阅读工具">'+icon('down')+'</button><div id="viewport"><div id="paper"></div></div></section>'
+ return '<section id="reader"><div class="readbar">'+I('toc','sidebar','教材目录')+I('fullsearch','search','搜索全书')+I('return','back','返回上一处')+'<div class="pagebar">'+I('prev','left','上一页')+'<input id="page" type="number" aria-label="PDF 页码" min="1" max="746" value="'+pageNum+'"><small>/ 746</small>'+I('next','right','下一页')+'</div>'+I('smaller','minus','缩小页面')+I('larger','plus','放大页面')+I('mark','star','添加或移除书签',state.bookmarks.includes(pageNum)?'marked':'')+I('browse','eye',browse?'退出浏览模式（恢复文字选中）':'浏览模式（只翻页，不选中文字）',browse?'marked':'')+'</div><button class="wake" data-a="wake" aria-label="显示阅读工具">'+icon('up')+'</button><div id="viewport"><div id="paper"></div></div></section>'
 }
 async function paintPDF(){
  const paper=$('#paper'),vp=$('#viewport')

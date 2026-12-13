@@ -39,6 +39,9 @@ function drawGraph(reset=true){
  if(!plane)return
  if(reset){zoomLevel=1;offset=[0,0]}
  const w=plane.clientWidth,h=plane.clientHeight,i=focusId
+ const stamp=w+'x'+h+'|'+i+'|'+personal
+ if(!reset&&plane.dataset.stamp===stamp)return
+ plane.dataset.stamp=stamp
  const narrow=w<620&&h>395,coords=new Map(),edges=[],notes=[],active=unique(historyList.filter(r=>!r.removed&&topics[r.i]).map(r=>r.i))
  if(personal){
   if(!active.length){plane.innerHTML='<div class="empty">'+icon('network')+'<h2>从一个问题开始</h2><p>提问后，归档的知识会在这里生长。</p>'+B('chat','向 AI 提问','','primary')+'</div>';return}

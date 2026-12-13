@@ -1,4 +1,4 @@
-let findTerm='',selectionIds=[],pdf,PDF,renderId=0,bookScale=1,resizer,cover='',pdfReady,backPages=[],selectedText='',scrollYratio=0
+let findTerm='',selectionIds=[],pdf,PDF,renderId=0,bookScale=1,resizer,cover='',pdfReady,backPages=[],selectedText='',scrollYratio=0,zoomTimer=0
 async function openPDF(file){
  PDF=await import('./node_modules/pdfjs-dist/build/pdf.min.mjs')
  PDF.GlobalWorkerOptions.workerSrc='./node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
@@ -36,9 +36,11 @@ async function paintPDF(){
   canvas.width=Math.round(viewport.width*dpr);canvas.height=Math.round(viewport.height*dpr)
   await page.render({canvasContext:canvas.getContext('2d'),viewport,transform:[dpr,0,0,dpr,0,0]}).promise
   if(id!==renderId||!paper.isConnected)return
-  paper.style.cssText='width:'+viewport.width+'px;height:'+viewport.height+'px;--scale-factor:'+scale
+  const cssW=Math.round(viewport.width),cssH=Math.round(viewport.height)
+  paper.style.cssText='width:'+cssW+'px;height:'+cssH+'px;--scale-factor:'+scale
   paper.replaceChildren(canvas,layer)
-  vp.scrollTop=scrollYratio*paper.offsetHeight
+  const top=Math.round(scrollYratio*paper.offsetHeight)
+  if(Math.abs(vp.scrollTop-top)>1)vp.scrollTop=top
   await new PDF.TextLayer({textContentSource:page.streamTextContent(),container:layer,viewport}).render()
   const bookmarks=state.highlights.filter(a=>a.page===pageNum)
   let spanNo=0
@@ -53,11 +55,13 @@ async function paintPDF(){
   paper.innerHTML='<div class="loading"><p>请载入《C Primer Plus》第 6 版中文 PDF（746 页）</p>'+B('file','选择本机 PDF','','primary')+'</div>'
  }
 }
+// 缩放按 B 方案：不拉伸预览，只防抖，松手后才重绘一张清晰的
+function zoomPDF(){clearTimeout(zoomTimer);zoomTimer=setTimeout(()=>{$('#paper')&&paintPDF()},160)}
 function bindPDF(){
  const vp=$('#viewport');if(!vp)return
  if(resizer)resizer.disconnect()
  let timer
- resizer=new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(paintPDF,65)})
+ resizer=new ResizeObserver(()=>{const fit=vp.clientWidth+'x'+vp.clientHeight;if(fit===vp.dataset.fit)return;vp.dataset.fit=fit;clearTimeout(timer);timer=setTimeout(paintPDF,65)})
  resizer.observe(vp)
  const reader=vp.closest('#reader'),bar=reader.querySelector('.readbar')
  let lastY=vp.scrollTop

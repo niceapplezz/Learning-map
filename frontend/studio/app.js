@@ -7,6 +7,22 @@ scrollYratio=state.ratio||0
 let pageNum=state.page,focusId=pageTopic(pageNum),screen='shelf',panel='',timer,archiveTab='qa',nodeStack=[]
 const save=()=>localStorageSafe('work',JSON.stringify(state))
 const links={home:'主页',shelf:'书架',paths:'路径',map:'地图',archive:'档案'}
+// v0.2 分段控件滑块：和顶部导航同一套视觉，位置由实际按钮量出来
+const segKey=s=>s.closest('#graph')?'g':s.closest('.workbar')?'w':'t'
+function syncSegs(from={}){
+ for(const seg of document.querySelectorAll('.switch,.tabs')){
+  const on=seg.querySelector('.on')
+  if(!on){delete seg.dataset.thumb;continue}
+  const box=(s,w,t,h)=>{seg.style.setProperty('--start',s+'px');seg.style.setProperty('--width',w+'px');seg.style.setProperty('--top',t+'px');seg.style.setProperty('--height',h+'px');seg.style.setProperty('--visible','1')}
+  const to=[on.offsetLeft,on.offsetWidth,on.offsetTop,on.offsetHeight]
+  if(seg.dataset.thumb)box(...to)
+  else{
+   const prev=from[segKey(seg)]||{x:to[0],w:to[1],t:to[2],h:to[3]}
+   seg.dataset.thumb='init';box(prev.x,prev.w,prev.t,prev.h)
+   requestAnimationFrame(()=>{box(...to);seg.dataset.thumb='on'})
+  }
+ }
+}
 function toast(s){$('#toast').hidden=false;$('#toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,2400)}
 function jacket(){return '<div class="cover"><img alt="C Primer Plus 第 6 版" '+(cover?'src="'+cover+'"':'')+'></div>'}
 function sectionHead(title,right=''){return '<div class="bar"><h2>'+title+'</h2>'+right+'</div>'}
@@ -35,7 +51,14 @@ function archive(){
 function work(){
  return '<div class="work"><div class="bar workbar">'+B('shelf',icon('left')+'<span>书架</span>','','booktitle')+'<small id="location">'+esc(locationName())+'</small><div class="switch">'+[['reader','book','阅读'],['split','split','分屏'],['map','network','地图']].map(([k,ic,l])=>B(k,icon(ic)+l,'',screen===k?'on':'')).join('')+'</div>'+'<div class="readerActions">'+I('note','pencil','写笔记')+I('chat','spark','AI 对话','mobileAI')+'</div>'+'</div><div class="views '+screen+'">'+(screen!=='map'?pdfView():'')+(screen!=='reader'?graphHTML():'')+'</div></div>'
 }
+function segOn(sel,key){
+ const seg=document.querySelector(sel);if(!seg)return
+ seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.a===key))
+ syncSegs()
+}
 function render(){
+ const segFrom={}
+ for(const seg of document.querySelectorAll('.switch,.tabs')){const on=seg.querySelector('.on');if(on)segFrom[segKey(seg)]={x:on.offsetLeft,w:on.offsetWidth,t:on.offsetTop,h:on.offsetHeight}}
  document.title='Learning Map · '+(links[screen]||'阅读')
  document.body.dataset.screen=screen
  const navScreen=screen==='split'?'map':screen==='reader'?'shelf':screen
@@ -46,6 +69,7 @@ function render(){
  $('#surface').innerHTML=({home,shelf,paths,archive}[screen]||work)()
  $('#surface').scrollTop=0
  bindPDF();bindGraph()
+ syncSegs(segFrom)
  if(panel==='chat')chatContext()
 }
 function go(s){
@@ -93,10 +117,10 @@ const act={
  wake:()=>$('#reader')?.classList.remove('quiet'),close:closeSide,toc,fullsearch:term=>fullSearch(term||''),hit:n=>{findTerm=$('#fulltext').value.trim();movePage(+n);if(innerWidth<=760)closeSide()},esc:()=>$('dialog').close(),file:()=>$('#file').click(),
  page:n=>{closeSide();movePage(+n)},source:n=>{if(panel!=='chat')closeSide();movePage(+n)},
  return:restorePage,next:()=>movePage(pageNum+1,false),prev:()=>movePage(pageNum-1,false),mark:toggleMark,
- larger:()=>{bookScale=Math.min(2,bookScale+.15);paintPDF()},smaller:()=>{bookScale=Math.max(.6,bookScale-.15);paintPDF()},
+ larger:()=>{bookScale=Math.min(2,bookScale+.15);zoomPDF()},smaller:()=>{bookScale=Math.max(.6,bookScale-.15);zoomPDF()},
  node:i=>{nodeStack.push(focusId);focusId=+i;drawGraph();info()},topic:i=>topic(+i),info,
  backNode:()=>{focusId=nodeStack.pop();drawGraph();info()},
- local:()=>{personal=false;drawGraph()},personal:()=>{personal=true;drawGraph()},
+ local:()=>{personal=false;drawGraph();segOn('#graph .switch','local')},personal:()=>{personal=true;drawGraph();segOn('#graph .switch','personal')},
  in:()=>graphZoom(1.2),out:()=>graphZoom(.83),fit:()=>drawGraph(),
  master:()=>{mastered[focusId]=!mastered[focusId];persist();drawGraph();info()},
  archiveTab:id=>{archiveTab=id;render()},note:()=>editMemo(),memo:j=>editMemo(+j),

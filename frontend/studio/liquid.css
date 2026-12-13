@@ -93,3 +93,11 @@ body:is([data-screen=reader],[data-screen=split]) aside{margin:0;border-radius:0
 }
 @media(max-width:760px){body:is([data-screen=reader],[data-screen=split]) aside{background:#fff;z-index:8}}
 @media(prefers-reduced-motion:reduce){#reader .readbar,nav.sliding:before,#pop,.wake{animation:none;transition:none}}
+
+/* v0.2 · 分段控件复用顶部导航那套滑块：阅读/分屏/地图、知识关系/我的地图、档案标签 */
+.switch,.tabs{position:relative}
+.switch:before,.tabs:before{content:'';pointer-events:none;position:absolute;left:0;top:var(--top,4px);height:var(--height,0);width:var(--width,0);transform:translateX(var(--start,0));opacity:var(--visible,0);border-radius:100px;z-index:0;background:linear-gradient(165deg,#ffffffd4,#f2f3f7d9 62%,#e9ebf2e6);box-shadow:inset 0 1px 1px #fff,inset 0 -1px 1px #ffffffd6,0 0 0 .5px #3639451c,0 1px 3px #15191e12;transition:transform .34s cubic-bezier(.22,.85,.25,1.12),width .26s ease,height .22s ease,top .22s ease,opacity .18s}
+.switch[data-thumb=init]:before,.tabs[data-thumb=init]:before{transition:none}
+.switch[data-thumb] button,.tabs[data-thumb] button{position:relative;z-index:1}
+.switch[data-thumb] .on,.switch[data-thumb] .on:hover,.tabs[data-thumb] .on,.tabs[data-thumb] .on:hover{background:none;box-shadow:none}
+@media(prefers-reduced-motion:reduce){.switch:before,.tabs:before{transition:none}}

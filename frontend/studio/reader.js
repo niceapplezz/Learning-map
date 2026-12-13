@@ -1,4 +1,4 @@
-let findTerm='',selectionIds=[],pdf,PDF,renderId=0,bookScale=1,resizer,cover='',pdfReady,backPages=[],selectedText='',scrollYratio=0,zoomTimer=0
+let findTerm='',selectionIds=[],pdf,PDF,renderId=0,bookScale=1,resizer,cover='',pdfReady,backPages=[],selectedText='',scrollYratio=0,zoomTimer=0,browse=false
 async function openPDF(file){
  PDF=await import('./node_modules/pdfjs-dist/build/pdf.min.mjs')
  PDF.GlobalWorkerOptions.workerSrc='./node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
@@ -17,7 +17,7 @@ async function openPDF(file){
  document.querySelectorAll('.cover img').forEach(el=>el.src=cover)
 }
 function pdfView(){
- return '<section id="reader"><div class="readbar">'+I('toc','sidebar','教材目录')+I('fullsearch','search','搜索全书')+I('return','back','返回上一处')+'<div class="pagebar">'+I('prev','left','上一页')+'<input id="page" type="number" aria-label="PDF 页码" min="1" max="746" value="'+pageNum+'"><small>/ 746</small>'+I('next','right','下一页')+'</div>'+I('smaller','minus','缩小页面')+I('larger','plus','放大页面')+I('mark','star','添加或移除书签',state.bookmarks.includes(pageNum)?'marked':'')+'</div><button class="wake" data-a="wake" aria-label="显示阅读工具">'+icon('down')+'</button><div id="viewport"><div id="paper"></div></div></section>'
+ return '<section id="reader"><div class="readbar">'+I('toc','sidebar','教材目录')+I('fullsearch','search','搜索全书')+I('return','back','返回上一处')+'<div class="pagebar">'+I('prev','left','上一页')+'<input id="page" type="number" aria-label="PDF 页码" min="1" max="746" value="'+pageNum+'"><small>/ 746</small>'+I('next','right','下一页')+'</div>'+I('smaller','minus','缩小页面')+I('larger','plus','放大页面')+I('mark','star','添加或移除书签',state.bookmarks.includes(pageNum)?'marked':'')+I('browse','eye',browse?'退出浏览模式（恢复文字选中）':'浏览模式（只翻页，不选中文字）',browse?'marked':'')+'</div><button class="wake" data-a="wake" aria-label="显示阅读工具">'+icon('down')+'</button><div id="viewport"><div id="paper"></div></div></section>'
 }
 async function paintPDF(){
  const paper=$('#paper'),vp=$('#viewport')
@@ -83,6 +83,7 @@ function bindPDF(){
  $('#page').onkeydown=e=>{if(e.key==='Enter')e.target.blur()}
  $('#page').onchange=e=>movePage(+e.target.value)
  vp.onpointerup=()=>setTimeout(()=>{
+  if(browse)return
   const s=getSelection(),txt=s.toString().trim()
   if(!txt||!s.rangeCount||!vp.contains(s.anchorNode))return
   selectedText=txt.slice(0,1200)
@@ -118,6 +119,15 @@ function locationName(){const c=chapterAt(pageNum);return c?(isNaN(+c.number)?'�
 function toggleMark(){
  state.bookmarks=state.bookmarks.includes(pageNum)?state.bookmarks.filter(p=>p!==pageNum):[pageNum,...state.bookmarks]
  save();$('[data-a="mark"]').classList.toggle('marked',state.bookmarks.includes(pageNum));toast(state.bookmarks.includes(pageNum)?'已保存书签':'已移除书签')
+}
+// 浏览模式：只翻页、禁用文字选中，避免拖拽翻页和选中打架
+function setBrowse(on){
+ browse=on
+ $('#viewport')?.classList.toggle('browse',on)
+ if(on){getSelection()?.removeAllRanges();$('#float').hidden=true}
+ const b=$('[data-a="browse"]')
+ if(b){const t=on?'退出浏览模式（恢复文字选中）':'浏览模式（只翻页，不选中文字）';b.classList.toggle('marked',on);b.title=t;b.setAttribute('aria-label',t)}
+ toast(on?'浏览模式：拖拽只翻页':'已退出浏览模式，可正常选中文字')
 }
 $('#file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return
@@ -241,7 +251,7 @@ function bindFlip(){
  let down=null
  vp.addEventListener('pointerdown',e=>{
   if(e.button!==0||flip)return
-  if(!getSelection().isCollapsed)return
+  if(!browse&&!getSelection().isCollapsed)return
   down={x:e.clientX,lastX:e.clientX,vx:0,lastT:performance.now(),id:e.pointerId}
  },true)
  vp.addEventListener('pointermove',e=>{

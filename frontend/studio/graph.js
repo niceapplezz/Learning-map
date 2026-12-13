@@ -34,7 +34,15 @@ function mini(i){
 function graphHTML(){
  return '<section id="graph"><div class="bar graphbar"><div class="switch">'+B('local','知识关系','',personal?'':'on')+B('personal','我的地图','',personal?'on':'')+'</div>'+B('info',icon('sidebar')+' 详情')+'</div><div id="plane"></div><div class="zoom">'+I('out','minus','缩小')+B('fit','100%','','percent')+I('in','plus','放大')+'</div></section>'
 }
-function drawGraph(reset=true){
+// —— 地图布局：连线两端贴住节点，白色光条沿线流动，抵达后目标节点泛光 ——
+const R=13
+const gPrev=new Map()
+let gAnim=0
+function cut(A,B,r=R){
+ const dx=B[0]-A[0],dy=B[1]-A[1],d=Math.hypot(dx,dy)||1,k=Math.min(r,d/2)
+ return [A[0]+dx/d*k,A[1]+dy/d*k,B[0]-dx/d*k,B[1]-dy/d*k]
+}
+function drawGraph(reset=true,animate=true){
  const plane=$('#plane')
  if(!plane)return
  if(reset){zoomLevel=1;offset=[0,0]}
@@ -72,24 +80,68 @@ function drawGraph(reset=true){
   const scale=Math.min(1,1.75/Math.sqrt(active.length))
   for(const [j,[x,y]] of coords)coords.set(j,[w/2+(x-w/2)*scale,h/2+(y-h/2)*scale])
  }
- let markup='<svg><defs><marker id="arr" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L5 3L0 6" stroke="#8e8e93" fill="none"/></marker></defs>'
- for(const [a,b] of edges){
-  const [x,y]=coords.get(a),[u,v]=coords.get(b),d=Math.hypot(x-u,y-v)||1
-  markup+='<line x1="'+x+'" y1="'+y+'" x2="'+(u-(u-x)*22/d)+'" y2="'+(v-(v-y)*22/d)+'" marker-end="url(#arr)"/>'
- }
+ const prev=animate&&gPrev.size?gPrev:new Map(),ok=prev.size>0
+ const fallback=prev.get(i)||[w/2,h*.49]
+ const ghostIds=ok?[...prev.keys()].filter(j=>!coords.has(j)):[]
+ const cur=new Map()
+ for(const [j,p] of coords)cur.set(j,ok?(prev.get(j)||fallback):p)
+ if(ok)for(const j of ghostIds)cur.set(j,prev.get(j))
+ const angle=(A,B)=>Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI
+ const delay=k=>'-'+(((k*.37)%1).toFixed(2))+'s'
+ let markup='<svg><defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#eef8ff"/></linearGradient></defs>'
+ const haloDelay=new Map(),sparkPairs=[]
+ edges.forEach(([a,b],k)=>{
+  const A=cur.get(a),B=cur.get(b)
+  if(!A||!B)return
+  const [x1,y1,x2,y2]=cut(A,B)
+  if(!haloDelay.has(b))haloDelay.set(b,delay(k))
+  sparkPairs.push([a,b])
+  markup+='<line class="edge" data-a="'+a+'" data-b="'+b+'" x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'"/>'
+  markup+='<g class="spark" style="--x1:'+x1.toFixed(1)+'px;--y1:'+y1.toFixed(1)+'px;--x2:'+x2.toFixed(1)+'px;--y2:'+y2.toFixed(1)+'px;--rot:'+angle(A,B).toFixed(1)+'deg;animation-delay:'+delay(k)+'"><rect x="-30" y="-1.9" width="30" height="3.8" rx="1.9"/><circle r="2.2"/></g>'
+ })
  markup+='</svg>'
  for(const [x,y,l] of notes)markup+='<small class="key" style="left:'+x+'px;top:'+y+'px">'+l+'</small>'
  if(personal)for(const [j,[x,y]] of coords){
   related(j).slice(-6).forEach((r,k)=>{
-   const angle=-.85+k*2.4,dx=Math.cos(angle)*56,dy=Math.sin(angle)*56
-   markup+='<button class="leaf" title="'+esc(r.title)+'" aria-label="'+esc(r.title)+'" data-a="record" data-id="'+historyList.indexOf(r)+'" style="left:'+(x+dx)+'px;top:'+(y+dy)+'px;--rot:'+angle+'rad"></button>'
+   const a=-.85+k*2.4,dx=Math.cos(a)*56,dy=Math.sin(a)*56
+   markup+='<button class="leaf" title="'+esc(r.title)+'" aria-label="'+esc(r.title)+'" data-a="record" data-id="'+historyList.indexOf(r)+'" style="left:'+(x+dx)+'px;top:'+(y+dy)+'px;--rot:'+a+'rad"></button>'
   })
  }
  for(const [j,[x,y]] of coords){
-  const count=related(j).length
-  markup+='<button class="pin '+(j===i?'core ':'')+(count||mastered[j]?'live':'')+'" data-a="node" data-id="'+j+'" style="left:'+x+'px;top:'+y+'px"><b></b><span>'+esc(topicName(j))+(count?' · '+count:'')+'</span></button>'
+  const count=related(j).length,p=cur.get(j),[hx,hy]=[p[0],p[1]],hd=haloDelay.get(j)
+  markup+='<button class="pin '+(j===i?'core ':'')+(count||mastered[j]?'live':'')+'" data-a="node" data-id="'+j+'" style="left:'+hx.toFixed(1)+'px;top:'+hy.toFixed(1)+'px">'+(hd?'<i class="halo" style="animation-delay:'+hd+'"></i>':'')+'<b></b><span>'+esc(topicName(j))+(count?' · '+count:'')+'</span></button>'
+ }
+ for(const j of ghostIds){
+  const [gx,gy]=prev.get(j)
+  markup+='<button class="pin ghost" data-id="'+j+'" style="left:'+gx.toFixed(1)+'px;top:'+gy.toFixed(1)+'px"><b></b><span>'+esc(topicName(j))+'</span></button>'
  }
  plane.innerHTML='<div class="world">'+markup+'</div>'
+ const world=$('.world')
+ const settle=()=>{
+  const els=[...plane.querySelectorAll('.world .spark')]
+  sparkPairs.forEach(([a,b],n)=>{
+   const el=els[n],A=coords.get(a),B=coords.get(b)
+   if(!el||!A||!B)return
+   const [x1,y1,x2,y2]=cut(A,B)
+   el.style.setProperty('--x1',x1.toFixed(1)+'px');el.style.setProperty('--y1',y1.toFixed(1)+'px')
+   el.style.setProperty('--x2',x2.toFixed(1)+'px');el.style.setProperty('--y2',y2.toFixed(1)+'px')
+   el.style.setProperty('--rot',angle(A,B).toFixed(1)+'deg')
+  })
+  world.classList.add('flowing');gPrev.clear();for(const [j,p] of coords)gPrev.set(j,p)
+  setTimeout(()=>plane.querySelectorAll('.pin.ghost').forEach(n=>n.remove()),420)
+ }
+ if(!ok||!animate){settle();transformGraph();return}
+ const nodes=[...coords.keys()].map(j=>[j,plane.querySelector('.pin[data-id="'+j+'"]:not(.ghost)')]).filter(n=>n[1])
+ const lines=[...plane.querySelectorAll('line.edge')].map(l=>({l,a:+l.dataset.a,b:+l.dataset.b}))
+ const t0=performance.now(),span=520,ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2
+ cancelAnimationFrame(gAnim)
+ gAnim=requestAnimationFrame(function step(now){
+  const k=Math.min(1,(now-t0)/span),e=ease(k),pos=new Map()
+  for(const [j,p] of cur){const q=coords.get(j)||p;pos.set(j,[p[0]+(q[0]-p[0])*e,p[1]+(q[1]-p[1])*e])}
+  for(const [j,n] of nodes){const q=pos.get(j);n.style.left=q[0].toFixed(1)+'px';n.style.top=q[1].toFixed(1)+'px'}
+  for(const {l,a,b} of lines){const A=pos.get(a),B=pos.get(b);if(!A||!B)continue;const [x1,y1,x2,y2]=cut(A,B);l.setAttribute('x1',x1.toFixed(1));l.setAttribute('y1',y1.toFixed(1));l.setAttribute('x2',x2.toFixed(1));l.setAttribute('y2',y2.toFixed(1))}
+  if(k<1)gAnim=requestAnimationFrame(step);else settle()
+ })
  transformGraph()
 }
 function transformGraph(){
@@ -104,7 +156,7 @@ function graphZoom(k,x=0,y=0){
 function bindGraph(){
  const plane=$('#plane');if(!plane)return
  if(window.graphObserver)window.graphObserver.disconnect()
- window.graphObserver=new ResizeObserver(()=>drawGraph(false));window.graphObserver.observe(plane)
+ window.graphObserver=new ResizeObserver(()=>drawGraph(false,false));window.graphObserver.observe(plane)
  plane.onwheel=e=>{e.preventDefault();const r=plane.getBoundingClientRect();graphZoom(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)}
  plane.onpointerdown=e=>{if(!e.target.closest('button')){dragState=[e.clientX-offset[0],e.clientY-offset[1]];plane.setPointerCapture(e.pointerId);plane.classList.add('drag')}}
  plane.onpointermove=e=>{if(dragState){offset=[e.clientX-dragState[0],e.clientY-dragState[1]];transformGraph()}}

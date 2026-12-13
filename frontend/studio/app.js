@@ -4,7 +4,7 @@ const I=(a,k,title,c='')=>'<button class="'+c+'" data-a="'+a+'" title="'+title+'
 const row=(a,s,id,hint='')=>B(a,'<span>'+esc(s)+'</span><small>'+esc(hint)+'</small>'+icon('right'),id,'row')
 const state=Object.assign({page:312,started:false,bookmarks:[],highlights:[],memo:[]},JSON.parse(localStorageSafe('work')||'{}'))
 scrollYratio=state.ratio||0
-let pageNum=state.page,focusId=pageTopic(pageNum),screen='shelf',panel='',timer,archiveTab='qa',nodeStack=[]
+let pageNum=state.page,focusId=pageTopic(pageNum),screen='shelf',panel='',timer,archiveTab='qa',nodeStack=[],gClick=0
 const save=()=>localStorageSafe('work',JSON.stringify(state))
 const links={home:'主页',shelf:'书架',paths:'路径',map:'地图',archive:'档案'}
 // v0.2 分段控件滑块：和顶部导航同一套视觉，位置由实际按钮量出来
@@ -99,7 +99,7 @@ function refRows(i,r){
 }
 function info(){
  const i=focusId,k=library.findIndex(l=>l[0]===i)
- const list=ids=>ids.map(j=>row('node',topicName(j),j,'第 '+topics[j].chapter+' 章')).join('')
+ const list=ids=>ids.map(j=>row('jump',topicName(j),j,'第 '+topics[j].chapter+' 章')).join('')
  showSide('info','知识详情',(nodeStack.length?B('backNode',icon('left')+' 上一个知识点','','text'):'')+'<h2>'+esc(topicName(i))+'</h2><p>'+esc(k>=0?library[k][3]:topics[i].keywords)+'</p><div class="buttons">'+B('askTopic','提问','','primary')+B('master',mastered[i]?'✓ 已掌握':'标记掌握','','white')+'</div><h3>前置知识</h3>'+(list(prior[i])||'<small>可以从这里开始</small>')+'<h3>后续学习</h3>'+(list(after(i))||'<small>本分支已到末端</small>')+'<h3>原书参考</h3>'+refRows(i)+'<h3>相关问答</h3>'+historyList.map((r,j)=>recordTopics(r).includes(i)&&r.summary?row('record',r.title,j):'').join(''))
 }
 function toc(){showSide('toc','教材目录',chapters.map(c=>'<details '+(chapterAt(pageNum)===c?'open':'')+'><summary>'+c.number+'　'+esc(c.title)+'</summary>'+row('page','章首',c.pdf_page,'PDF '+c.pdf_page)+entries.filter(e=>e.number.startsWith(c.number+'.')).map(e=>row('page',e.number+' '+e.title,e.pdf_page,'PDF '+e.pdf_page)).join('')+'</details>').join(''));$('#content details[open]')?.scrollIntoView({block:'start'})}
@@ -118,7 +118,9 @@ const act={
  page:n=>{closeSide();movePage(+n)},source:n=>{if(panel!=='chat')closeSide();movePage(+n)},
  return:restorePage,next:()=>movePage(pageNum+1,false),prev:()=>movePage(pageNum-1,false),mark:toggleMark,
  larger:()=>{bookScale=Math.min(2,bookScale+.15);zoomPDF()},smaller:()=>{bookScale=Math.max(.6,bookScale-.15);zoomPDF()},
- node:i=>{nodeStack.push(focusId);focusId=+i;drawGraph();info()},topic:i=>topic(+i),info,
+ node:i=>{clearTimeout(gClick);gClick=setTimeout(()=>{if(+i===focusId)return;nodeStack.push(focusId);focusId=+i;drawGraph()},260)},
+ jump:i=>{nodeStack.push(focusId);focusId=+i;drawGraph();info()},
+ topic:i=>topic(+i),info,
  backNode:()=>{focusId=nodeStack.pop();drawGraph();info()},
  local:()=>{personal=false;drawGraph();segOn('#graph .switch','local')},personal:()=>{personal=true;drawGraph();segOn('#graph .switch','personal')},
  in:()=>graphZoom(1.2),out:()=>graphZoom(.83),fit:()=>drawGraph(),
@@ -136,6 +138,14 @@ document.onclick=e=>{
  if(!b){if(e.target===$('dialog'))$('dialog').close();return}
  if(b.closest('dialog'))$('dialog').close()
  $('#float').hidden=true;act[b.dataset.a]?.(b.dataset.id)
+}
+document.ondblclick=e=>{
+ const b=e.target.closest('[data-a=node]')
+ if(!b)return
+ clearTimeout(gClick)
+ const id=+b.dataset.id
+ if(id!==focusId){nodeStack.push(focusId);focusId=id;drawGraph()}
+ info()
 }
 document.onkeydown=e=>{
  if($('dialog').open||e.target.matches('textarea,input,select'))return

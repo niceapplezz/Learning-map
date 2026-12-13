@@ -4,7 +4,7 @@ const I=(a,k,title,c='')=>'<button class="'+c+'" data-a="'+a+'" title="'+title+'
 const row=(a,s,id,hint='')=>B(a,'<span>'+esc(s)+'</span><small>'+esc(hint)+'</small>'+icon('right'),id,'row')
 const state=Object.assign({page:312,started:false,bookmarks:[],highlights:[],memo:[]},JSON.parse(localStorageSafe('work')||'{}'))
 scrollYratio=state.ratio||0
-let pageNum=state.page,focusId=pageTopic(pageNum),screen='shelf',backScreen='shelf',panel='',timer,archiveTab='qa',nodeStack=[],gClick=0
+let pageNum=state.page,focusId=pageTopic(pageNum),screen='shelf',navStack=[],panel='',timer,archiveTab='qa',nodeStack=[],gClick=0
 const save=()=>localStorageSafe('work',JSON.stringify(state))
 const links={home:'主页',shelf:'书架',paths:'路径',map:'地图',archive:'档案'}
 // v0.2 分段控件滑块：和顶部导航同一套视觉，位置由实际按钮量出来
@@ -61,7 +61,7 @@ function updateArchivePanel(){
  if(list)list.innerHTML=archiveList()
 }
 function work(){
- return '<div class="work"><div class="bar workbar">'+B('back',icon('left')+'<span>'+links[backScreen]+'</span>','','booktitle')+'<small id="location">'+esc(locationName())+'</small><div class="switch">'+[['reader','book','阅读'],['split','split','分屏'],['map','network','地图']].map(([k,ic,l])=>B(k,icon(ic)+l,'',screen===k?'on':'')).join('')+'</div>'+'<div class="readerActions">'+I('note','pencil','写笔记')+I('chat','spark','AI 对话','mobileAI')+'</div>'+'</div><div class="views '+screen+'">'+(screen!=='map'?pdfView():'')+(screen!=='reader'?graphHTML():'')+'</div></div>'
+ return '<div class="work"><div class="bar workbar">'+B('back',icon('left')+'<span>返回</span>','','booktitle')+'<small id="location">'+esc(locationName())+'</small><div class="switch">'+[['reader','book','阅读'],['split','split','分屏'],['map','network','地图']].map(([k,ic,l])=>B(k,icon(ic)+l,'',screen===k?'on':'')).join('')+'</div>'+'<div class="readerActions">'+I('note','pencil','写笔记')+I('chat','spark','AI 对话','mobileAI')+'</div>'+'</div><div class="views '+screen+'">'+(screen!=='map'?pdfView():'')+(screen!=='reader'?graphHTML():'')+'</div></div>'
 }
 function segOn(sel,key){
  const seg=document.querySelector(sel);if(!seg)return
@@ -85,12 +85,23 @@ function render(){
  if(panel==='chat')chatContext()
 }
 function go(s){
+ if(s!==screen)navStack.push({screen,pageNum,focusId,ratio:scrollYratio})
  if(!['reader','map','split'].includes(s)||panel!=='chat')closeSide()
  if(s==='reader'||(s==='split'&&screen!=='map'))focusId=pageTopic(pageNum)
  if(s==='reader'||s==='split'){state.started=true;rememberReading(pageNum);save()}
  if(s==='map'&&screen==='home')focusId=pageTopic(pageNum)
- if(['reader','split','map'].includes(s)&&['home','shelf','paths','archive'].includes(screen))backScreen=screen
  screen=s;render()
+}
+function back(){
+ const h=navStack.pop()
+ if(!h)return toast('没有可返回的操作了')
+ if(h.screen!==screen){
+  screen=h.screen;pageNum=h.pageNum;focusId=h.focusId;scrollYratio=h.ratio
+  state.page=h.pageNum;state.ratio=h.ratio
+  render()
+ }else{
+  movePage(h.pageNum,false,h.ratio);focusId=h.focusId;drawGraph()
+ }
 }
 function showSide(k,title,s){
  panel=k;$('aside').hidden=false;$('#talk').hidden=k!=='chat'
@@ -127,7 +138,7 @@ function search(){
 }
 const act={
  ...Object.fromEntries([...Object.keys(links),'reader','split'].map(s=>[s,()=>go(s)])),
- back:()=>go(backScreen),
+ back,
  wake:()=>$('#reader')?.classList.remove('quiet'),close:closeSide,toc,fullsearch:term=>fullSearch(term||''),hit:n=>{findTerm=$('#fulltext').value.trim();movePage(+n);if(innerWidth<=760)closeSide()},esc:()=>$('dialog').close(),file:()=>$('#file').click(),
  page:n=>{closeSide();movePage(+n)},source:n=>{if(panel!=='chat')closeSide();movePage(+n)},
  return:restorePage,next:()=>pageTurn(1),prev:()=>pageTurn(-1),mark:toggleMark,browse:()=>setBrowse(!browse),

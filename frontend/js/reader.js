@@ -116,6 +116,7 @@ function bindPDF(){
 function movePage(n,remember=true,ratio=0,dir=0){
  if(!Number.isInteger(n)||n<1||n>pageCount){if($('#page'))$('#page').value=pageNum;return}
  rememberReading(pageNum)
+ if(!$('#reader'))navStack.push({screen,pageNum,focusId,ratio:scrollYratio})
  if(remember&&pageNum!==n)backPages.push({pageNum,scrollYratio,focusId})
  $('#reader')?.classList.remove('quiet')
  scrollYratio=ratio;pageNum=n;state.page=n;rememberReading(n);state.ratio=ratio;focusId=pageTopic(n);state.started=true;save()

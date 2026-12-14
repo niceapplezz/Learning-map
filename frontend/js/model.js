@@ -52,7 +52,7 @@ function suggestTopic(s){
 async function askQuestion(q,prev,excerpt=""){
  const k=match(q,prev)
  if(!auth){
-  if(k==null)return {q,i:-1,answer:'离线示例暂时无法解答这个问题。请连接项目后端。',removed:true}
+  if(k==null)return {q,i:-1,answer:'离线示例暂时无法解答这个问题。可以切换到项目后端，或试试下面的示例。',removed:true}
   return {...lesson(k),q,offline:true}
  }
  const context=prev?'上轮问题：'+prev.q.slice(0,150)+'\n上轮要点：'+(prev.summary||'').slice(0,200)+'\n本轮问题：':''

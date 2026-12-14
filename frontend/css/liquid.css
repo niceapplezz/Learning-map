@@ -100,6 +100,7 @@ body:is([data-screen=reader],[data-screen=split]) aside{margin:0;border-radius:0
 .switch[data-thumb=init]:before,.tabs[data-thumb=init]:before{transition:none}
 .switch[data-thumb] button,.tabs[data-thumb] button{position:relative;z-index:1}
 .switch[data-thumb] .on,.switch[data-thumb] .on:hover,.tabs[data-thumb] .on,.tabs[data-thumb] .on:hover{background:none;box-shadow:none}
+.tabs:before{background:var(--lens-white);box-shadow:var(--lens-shadow)}
 @media(prefers-reduced-motion:reduce){.switch:before,.tabs:before{transition:none}}
 
 /* v0.4 · 地图：蓝线插进节点最里面那圈，白色渐变光条缓慢流过（3.6 秒一轮），抵达后目标节点缓缓扩出一层淡蓝球壳 */

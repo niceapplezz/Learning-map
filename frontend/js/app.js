@@ -4,7 +4,7 @@ const I=(a,k,title,c='')=>'<button class="'+c+'" data-a="'+a+'" title="'+title+'
 const row=(a,s,id,hint='')=>B(a,'<span>'+esc(s)+'</span><small>'+esc(hint)+'</small>'+icon('right'),id,'row')
 const state=Object.assign({page:isPrimer?312:1,started:false,bookmarks:[],highlights:[],memo:[]},JSON.parse(localStorageSafe('work')||'{}'))
 scrollYratio=state.ratio||0
-let pageNum=state.page,focusId=pageTopic(pageNum),screen='shelf',panel='',timer,archiveTab='qa',nodeStack=[],gClick=0
+let pageNum=state.page,focusId=pageTopic(pageNum),screen='shelf',navStack=[],panel='',timer,archiveTab='qa',nodeStack=[],gClick=0
 const save=()=>localStorageSafe('work',JSON.stringify(state))
 const links={home:'主页',shelf:'书架',paths:'路径',map:'地图',archive:'档案'}
 // v0.2 分段控件滑块：和顶部导航同一套视觉，位置由实际按钮量出来
@@ -47,13 +47,25 @@ function paths(){
  }).join('')+'</div>'
 }
 function archiveRows(n=Infinity){return historyList.map((r,j)=>r.summary?row('record',r.title,j,r.removed?'已收回':topicName(r.i)):'').filter(Boolean).reverse().slice(0,n).join('')}
-function archive(){
- const tabs={qa:'问答归档',memo:'笔记',highlights:'高亮',bookmarks:'书签'}
+const ARCHIVE_TABS={qa:'问答归档',memo:'笔记',highlights:'高亮',bookmarks:'书签'}
+const archiveCounts=()=>({qa:historyList.filter(r=>r.summary).length,memo:state.memo.length,highlights:state.highlights.length,bookmarks:state.bookmarks.length})
+function archiveList(){
  const list=archiveTab==='qa'?archiveRows():state[archiveTab].map((m,j)=>archiveTab==='bookmarks'?row('page',chapterAt(m)?.title||'原书',m,'PDF '+m):row(archiveTab==='memo'?'memo':'page',m.text,archiveTab==='memo'?j:m.page,'PDF '+m.page)).join('')
- return '<div class="wrap">'+sectionHead('学习档案',B('note',icon('pencil')+' 新建笔记','','white'))+'<div class="tabs">'+Object.entries(tabs).map(([k,v])=>B('archiveTab',v,k,archiveTab===k?'on':'')).join('')+'</div>'+(list||'<div class="empty">'+icon('book')+'<p>还没有'+tabs[archiveTab]+'，从阅读和提问开始积累。</p>'+B('reader','打开阅读器','','primary')+'</div>')+'</div>'
+ return list||'<div class="empty">'+icon('book')+'<p>还没有'+ARCHIVE_TABS[archiveTab]+'，从阅读和提问开始积累。</p>'+B('reader','打开阅读器','','primary')+'</div>'
+}
+function archive(){
+ const counts=archiveCounts()
+ return '<div class="wrap">'+sectionHead('学习档案',B('note',icon('pencil')+' 新建笔记','','white'))+'<div class="tabs">'+Object.entries(ARCHIVE_TABS).map(([k,v])=>B('archiveTab',v,k,archiveTab===k?'on':'')).join('')+'</div><div class="panel"><div class="panelHead"><h2>'+ARCHIVE_TABS[archiveTab]+'</h2><small>'+counts[archiveTab]+' 条记录</small></div><div id="archiveList">'+archiveList()+'</div></div></div>'
+}
+function updateArchivePanel(){
+ const counts=archiveCounts()
+ const head=document.querySelector('.panelHead')
+ if(head)head.innerHTML='<h2>'+ARCHIVE_TABS[archiveTab]+'</h2><small>'+counts[archiveTab]+' 条记录</small>'
+ const list=document.querySelector('#archiveList')
+ if(list)list.innerHTML=archiveList()
 }
 function work(){
- return '<div class="work"><div class="bar workbar">'+B('shelf',icon('left')+'<span>书架</span>','','booktitle')+'<small id="location">'+esc(locationName())+'</small><div class="switch">'+[['reader','book','阅读'],['split','split','分屏'],['map','network','地图']].map(([k,ic,l])=>B(k,icon(ic)+l,'',screen===k?'on':'')).join('')+'</div>'+'<div class="readerActions">'+I('note','pencil','写笔记')+I('chat','spark','AI 对话','mobileAI')+'</div>'+'</div><div class="views '+screen+'">'+(screen!=='map'?pdfView():'')+(screen!=='reader'?graphHTML():'')+'</div></div>'
+ return '<div class="work"><div class="bar workbar">'+B('back',icon('left')+'<span>返回</span>','','booktitle')+'<small id="location">'+esc(locationName())+'</small><div class="switch">'+[['reader','book','阅读'],['split','split','分屏'],['map','network','地图']].map(([k,ic,l])=>B(k,icon(ic)+l,'',screen===k?'on':'')).join('')+'</div>'+'<div class="readerActions">'+I('note','pencil','写笔记')+I('chat','spark','AI 对话','mobileAI')+'</div>'+'</div><div class="views '+screen+'">'+(screen!=='map'?pdfView():'')+(screen!=='reader'?graphHTML():'')+'</div></div>'
 }
 function segOn(sel,key){
  const seg=document.querySelector(sel);if(!seg)return
@@ -73,15 +85,35 @@ function render(){
  $('#surface').innerHTML=({home,shelf,paths,archive}[screen]||work)()
  $('#surface').scrollTop=0
  bindPDF();bindGraph()
+ if(screen==='home')drawMiniMap(pageTopic(pageNum))
  syncSegs(segFrom)
  if(panel==='chat')chatContext()
 }
-function go(s){
+function pushHist(){navStack.push({screen,pageNum,focusId,nodeStack:nodeStack.slice(),ratio:scrollYratio})}
+function go(s,skipPush){
+ if(s!==screen&&!skipPush)pushHist()
  if(!['reader','map','split'].includes(s)||panel!=='chat')closeSide()
  if(s==='reader'||(s==='split'&&screen!=='map'))focusId=pageTopic(pageNum)
  if(s==='reader'||s==='split'){state.started=true;rememberReading(pageNum);save()}
  if(s==='map'&&screen==='home')focusId=pageTopic(pageNum)
  screen=s;render()
+}
+function back(){
+ const h=navStack.pop()
+ if(!h){go('shelf',true);toast('已回到书架');return}
+ focusId=h.focusId
+ nodeStack=(h.nodeStack||[]).slice()
+ pageNum=h.pageNum
+ scrollYratio=h.ratio||0
+ state.page=pageNum;state.ratio=scrollYratio
+ if(h.screen!==screen){
+  screen=h.screen;render()
+  if(screen==='reader'||screen==='split')movePage(pageNum,false,scrollYratio)
+  else if(screen==='map'){drawGraph();if(panel==='info')info()}
+ }else if(screen==='reader'||screen==='split')movePage(pageNum,false,scrollYratio)
+ else if(screen==='map'){drawGraph();if(panel==='info')info()}
+ else render()
+ toast('已返回上一步')
 }
 function showSide(k,title,s){
  panel=k;$('aside').hidden=false;$('#talk').hidden=k!=='chat'
@@ -90,8 +122,9 @@ function showSide(k,title,s){
 }
 function closeSide(){if(panel==='full')findTerm='';panel='';$('aside').hidden=true}
 function topic(i){
+ pushHist()
+ if(!$('#plane'))go('map',true)
  nodeStack.push(focusId);focusId=i;personal=false
- if(!$('#plane'))go('map')
  drawGraph();info()
 }
 function refRows(i,r){
@@ -104,7 +137,7 @@ function refRows(i,r){
 function info(){
  const i=focusId,k=library.findIndex(l=>l[0]===i)
  const list=ids=>ids.map(j=>row('jump',topicName(j),j,'第 '+topics[j].chapter+' 章')).join('')
- showSide('info','知识详情',(nodeStack.length?B('backNode',icon('left')+' 上一个知识点','','text'):'')+'<h2>'+esc(topicName(i))+'</h2><p>'+esc(k>=0?library[k][3]:topics[i].keywords)+'</p><div class="buttons">'+B('askTopic','提问','','primary')+B('master',mastered[i]?'✓ 已掌握':'标记掌握','','white')+'</div><h3>'+beforeLabel+'</h3>'+(list(prior[i])||'<small>可以从这里开始</small>')+'<h3>'+afterLabel+'</h3>'+(list(after(i))||'<small>本分支已到末端</small>')+'<h3>原书参考</h3>'+refRows(i)+'<h3>相关问答</h3>'+historyList.map((r,j)=>recordTopics(r).includes(i)&&r.summary?row('record',r.title,j):'').join(''))
+ showSide('info','知识详情',(nodeStack.length?B('backNode',icon('left')+' 上一个知识点','','text'):'')+'<h2>'+esc(topicName(i))+'</h2><p>'+esc(k>=0?library[k][3]:topics[i].summary||topics[i].keywords)+'</p><div class="buttons">'+B('askTopic','提问','','primary')+B('master',mastered[i]?'✓ 已掌握':'标记掌握','','white')+'</div><h3>'+beforeLabel+'</h3>'+(list(prior[i])||'<small>可以从这里开始</small>')+'<h3>'+afterLabel+'</h3>'+(list(after(i))||'<small>本分支已到末端</small>')+'<h3>原书参考</h3>'+refRows(i)+'<h3>相关问答</h3>'+historyList.map((r,j)=>recordTopics(r).includes(i)&&r.summary?row('record',r.title,j):'').join(''))
 }
 function toc(){showSide('toc','教材目录',chapters.map(c=>'<details '+(chapterAt(pageNum)===c?'open':'')+'><summary>'+c.number+'　'+esc(c.title)+'</summary>'+row('page','章首',c.pdf_page,'PDF '+c.pdf_page)+entries.filter(e=>e.number.startsWith(c.number+'.')).map(e=>row('page',e.number+' '+e.title,e.pdf_page,'PDF '+e.pdf_page)).join('')+'</details>').join(''));$('#content details[open]')?.scrollIntoView({block:'start'})}
 function editMemo(j){
@@ -118,19 +151,34 @@ function search(){
 }
 const act={
  ...Object.fromEntries([...Object.keys(links),'reader','split'].map(s=>[s,()=>go(s)])),
+ back,
  wake:()=>$('#reader')?.classList.remove('quiet'),close:closeSide,toc,fullsearch:term=>fullSearch(term||''),hit:n=>{findTerm=$('#fulltext').value.trim();movePage(+n);if(innerWidth<=760)closeSide()},esc:()=>$('dialog').close(),file:()=>$('#file').click(),
  page:n=>{closeSide();movePage(+n)},source:n=>{if(panel!=='chat')closeSide();movePage(+n)},
  return:restorePage,next:()=>pageTurn(1),prev:()=>pageTurn(-1),mark:toggleMark,browse:()=>setBrowse(!browse),
  larger:()=>{bookScale=Math.min(2,bookScale+.15);zoomPDF()},smaller:()=>{bookScale=Math.max(.6,bookScale-.15);zoomPDF()},
- node:i=>{clearTimeout(gClick);const run=()=>{if(+i===focusId)return;nodeStack.push(focusId);focusId=+i;drawGraph();if(panel==='info')info()};if(panel==='info')run();else gClick=setTimeout(run,260)},
- jump:i=>{nodeStack.push(focusId);focusId=+i;drawGraph();info()},
+ node:i=>{clearTimeout(gClick);const run=()=>{if(+i===focusId)return;pushHist();nodeStack.push(focusId);focusId=+i;drawGraph();if(panel==='info')info()};if(panel==='info')run();else gClick=setTimeout(run,260)},
+ jump:i=>{pushHist();nodeStack.push(focusId);focusId=+i;drawGraph();info()},
  topic:i=>topic(+i),info,
  backNode:()=>{focusId=nodeStack.pop();drawGraph();info()},
  local:()=>{personal=false;drawGraph();segOn('#graph .switch','local')},personal:()=>{personal=true;drawGraph();segOn('#graph .switch','personal')},
- in:()=>graphZoom(1.2),out:()=>graphZoom(.83),fit:()=>drawGraph(),
+ in:()=>graphZoom(1.2),out:()=>graphZoom(.83),fit:overview,overview,
  master:()=>{mastered[focusId]=!mastered[focusId];persist();drawGraph();info()},
- archiveTab:id=>{archiveTab=id;render()},note:()=>editMemo(),memo:j=>editMemo(+j),
- saveMemo:j=>{const text=$('#memo').value.trim();if(!text)return; if(j==='')state.memo.unshift({text,page:pageNum});else state.memo[j].text=text;save();closeSide();selectedText='';if(screen==='archive')render();toast('笔记已保存')},
+ archiveTab:id=>{
+  if(archiveTab===id)return
+  const seg=document.querySelector('.tabs')
+  const oldOn=seg?.querySelector('.on')
+  const from=oldOn?[oldOn.offsetLeft,oldOn.offsetWidth,oldOn.offsetTop,oldOn.offsetHeight]:null
+  archiveTab=id
+  if(seg){
+   seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id===id))
+   const on=seg.querySelector('.on')
+   const to=[on.offsetLeft,on.offsetWidth,on.offsetTop,on.offsetHeight]
+   const box=a=>{seg.style.setProperty('--start',a[0]+'px');seg.style.setProperty('--width',a[1]+'px');seg.style.setProperty('--top',a[2]+'px');seg.style.setProperty('--height',a[3]+'px');seg.style.setProperty('--visible','1')}
+   if(from){box(from);requestAnimationFrame(()=>box(to))}else box(to)
+  }
+  updateArchivePanel()
+ },note:()=>editMemo(),memo:j=>editMemo(+j),
+ saveMemo:j=>{const text=$('#memo').value.trim();if(!text)return; if(j==='')state.memo.unshift({text,page:pageNum});else state.memo[j].text=text;save();closeSide();selectedText='';if(screen==='archive')updateArchivePanel();toast('笔记已保存')},
  highlight:()=>{state.highlights.unshift({text:selectedText,page:pageNum,ids:selectionIds});save();selectedText='';paintPDF();toast('高亮已收入学习档案')},
  findmap:()=>{const i=suggestTopic(selectedText);personal=false;go('split');focusId=i<0?pageTopic(pageNum):i;drawGraph();info()},
  search:()=>{$('#q').value='';search();$('dialog').showModal();$('#q').focus()}
@@ -168,3 +216,4 @@ if(request.get('book')===bookId&&['read','start','map','toc'].includes(openMode)
  if(openMode==='toc')render()
  openVolume(volumes.findIndex(v=>v.id===bookId),openMode)
 }else render()
+new ResizeObserver(()=>{syncSegs();if(screen==='home')drawMiniMap(pageTopic(pageNum))}).observe($('#surface'))

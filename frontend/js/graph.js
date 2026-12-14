@@ -20,159 +20,348 @@ function referenceList(i,r){
 }
 const readingOrder=activeBook.meta.relation==='阅读顺序'
 const beforeLabel=readingOrder?'上一主题':'前置知识', afterLabel=readingOrder?'下一主题':'后续学习'
-let personal=false,zoomLevel=1,offset=[0,0],dragState=null
+let personal=false
 function mini(i){
- const before=prior[i],next=after(i)
- const points=[[i,50,50]],lines=[]
- for(const [side,group] of [[0,before],[1,next]]){
-  group.slice(0,3).forEach((j,k)=>{
-   const n=Math.min(group.length,3),y=50+(k-(n-1)/2)*(n===2?55:35),x=side?83:17
-   points.push([j,x,y]);lines.push('<line x1="50%" y1="50%" x2="'+x+'%" y2="'+y+'%"/>')
+ return '<div class="mini"><canvas class="minicv"></canvas></div>'
+}
+// 主页「知识脉络」：把知识地图里当前知识点的那一小块（自己 + 前置 + 后置）用同一套画法渲染
+function drawMiniMap(i){
+ const cv=document.querySelector('.minicv');if(!cv)return
+ const box=cv.parentElement.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1)
+ const w=Math.round(box.width),h=Math.round(box.height)
+ if(w<20||h<20)return
+ cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+'px';cv.style.height=h+'px'
+ const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h)
+ const before=(prior[i]||[]).filter(j=>j!==i).slice(0,3)
+ const next=after(i).filter(j=>j!==i&&!before.includes(j)).slice(0,3)
+ const cx=w*.44,cy=h*.5
+ const nodes=[{id:i,x:cx,y:cy,core:true}]
+ let sr=((i*2654435761)>>>0)||7
+ const rnd=()=>{sr=(sr*1664525+1013904223)>>>0;return sr/4294967296}
+ const place=(ids,side)=>{
+  const n=ids.length
+  ids.forEach((j,k)=>{
+   const spread=n>1?((k-(n-1)/2)/(n-1)):0
+   const ang=(side<0?Math.PI:0)+spread*1.4+(rnd()-.5)*.95
+   const rad=(Math.min(w,h)*.36)*(0.5+rnd()*.55)
+   nodes.push({id:j,x:cx+Math.cos(ang)*rad,y:cy+Math.sin(ang)*rad})
   })
  }
- return '<div class="mini"><svg>'+lines.join('')+'</svg>'+points.map(([j,x,y])=>'<button data-a="topic" data-id="'+j+'" class="pin '+(j===i?'core':'')+'" style="left:'+x+'%;top:'+y+'%"><b></b><span>'+esc(topicName(j))+'</span></button>').join('')+'</div>'
+ place(before,-1);place(next,1)
+ for(let it=0;it<40;it++){
+  for(let a=0;a<nodes.length;a++)for(let b=a+1;b<nodes.length;b++){
+   const p=nodes[a],q=nodes[b],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,mind=(p.core||q.core)?64:48
+   if(d<mind){const f=(mind-d)/d*.5;p.x-=dx*f;p.y-=dy*f;q.x+=dx*f;q.y+=dy*f}
+  }
+  nodes.forEach(n=>{n.x=Math.max(44,Math.min(w-44,n.x));n.y=Math.max(24,Math.min(h-50,n.y))})
+  nodes[0].x=cx;nodes[0].y=cy
+ }
+ g.lineWidth=1.6;g.strokeStyle=rgba(C_EDGE,.55)
+ nodes.slice(1).forEach(n=>{g.beginPath();g.moveTo(nodes[0].x,nodes[0].y);g.lineTo(n.x,n.y);g.stroke()})
+ nodes.forEach(n=>{
+  const r=n.core?9.5:6.5
+  g.beginPath();g.arc(n.x,n.y,r,0,Math.PI*2)
+  g.fillStyle=n.core?rgba(C_KLEIN,1):rgba(C_LIGHT,1);g.fill()
+  g.lineWidth=n.core?2.2:1.7;g.strokeStyle='#fff';g.stroke()
+  if(n.core){g.beginPath();g.arc(n.x,n.y,r+4.5,0,Math.PI*2);g.strokeStyle=rgba(C_KLEIN,.16);g.lineWidth=3.5;g.stroke()}
+ })
+ g.textAlign='center';g.textBaseline='top'
+ nodes.forEach(n=>{
+  const r=n.core?9.5:6.5
+  g.font=(n.core?'600 14.5px':'13px')+' system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif'
+  g.fillStyle=n.core?rgba(C_KLEIN,.95):rgba([92,99,112],.9)
+  const lx=Math.max(50,Math.min(w-50,n.x))
+  g.fillText(topicName(n.id),lx,n.y+r+8)
+ })
+ cv.style.cursor='pointer'
+ cv.onclick=e=>{
+  const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top
+  for(const n of nodes){if(Math.hypot(n.x-mx,n.y-my)<(n.core?12:10)){act.topic&&act.topic(n.id);return}}
+ }
 }
 function graphHTML(){
- return '<section id="graph"><div class="bar graphbar"><div class="switch">'+B('local',readingOrder?'阅读顺序':'知识关系','',personal?'':'on')+B('personal','我的地图','',personal?'on':'')+'</div>'+B('info',icon('sidebar')+' 详情')+'</div><div id="plane"></div><div class="zoom">'+I('out','minus','缩小')+B('fit','100%','','percent')+I('in','plus','放大')+'</div></section>'
+ return '<section id="graph"><div class="bar graphbar"><div class="switch">'+B('local',readingOrder?'阅读顺序':'知识关系','',personal?'':'on')+B('personal','我的地图','',personal?'on':'')+'</div>'+B('overview',icon('target')+' 总览')+B('info',icon('sidebar')+' 详情')+'</div><div id="plane"></div><div class="zoom">'+I('out','minus','缩小')+B('fit','100%','','percent')+I('in','plus','放大')+'</div></section>'
 }
-// —— 地图布局：连线插进节点最里面的圆，白色光条缓慢流过，抵达后目标节点扩散淡蓝球壳 ——
-const R=6
-const gPrev=new Map()
-let gLive=new Map()
-let gAnim=0
-function cut(A,B,r=R){
- const dx=B[0]-A[0],dy=B[1]-A[1],d=Math.hypot(dx,dy)||1,k=Math.min(r,d/2)
- return [A[0]+dx/d*k,A[1]+dy/d*k,B[0]-dx/d*k,B[1]-dy/d*k]
-}
-function drawGraph(reset=true,animate=true){
- const plane=$('#plane')
- if(!plane)return
- if(reset){zoomLevel=1;offset=[0,0]}
- const w=plane.clientWidth,h=plane.clientHeight,i=focusId
- const stamp=w+'x'+h+'|'+i+'|'+personal
- if(!reset&&plane.dataset.stamp===stamp)return
- plane.dataset.stamp=stamp
- const narrow=w<620&&h>395,coords=new Map(),edges=[],notes=[],active=unique(historyList.filter(r=>!r.removed&&topics[r.i]).map(r=>r.i))
- if(personal){
-  if(!active.length){plane.innerHTML='<div class="empty">'+icon('network')+'<h2>从一个问题开始</h2><p>提问后，归档的知识会在这里生长。</p>'+B('chat','向 AI 提问','','primary')+'</div>';return}
-  active.forEach((j,k)=>{
-   const a=k*2.4,r=Math.sqrt(k)*Math.min(w*.238,h*.211,172)
-   coords.set(j,[w/2+Math.cos(a)*r,h/2+Math.sin(a)*r])
-   prior[j].filter(b=>active.includes(b)).forEach(b=>edges.push([b,j]))
-  })
-  historyList.filter(r=>!r.removed).forEach(r=>recordTopics(r).filter(b=>b!==r.i&&active.includes(b)&&!edges.some(e=>e.includes(b)&&e.includes(r.i))).forEach(b=>edges.push([b,r.i])))
- }else{
-  coords.set(i,[w/2,h*.49])
-  ;[prior[i],after(i)].forEach((group,s)=>{
-   const total=group.length
-   const limit=narrow?Math.max(2,Math.floor(w/132)):Math.max(2,Math.floor((h-56)/68))
-   group=group.slice(0,limit)
-   const count=group.length
-   const y=narrow?(s?.78:.18):.49,x=narrow?.5:(s?.823:.177)
-   notes.push([narrow?w/2:w*x,narrow?h*y-40:13,(s?afterLabel:beforeLabel)+(total>count?' · 共 '+total+' 项':'')])
-   group.forEach((j,k)=>{
-    const gap=k-(count-1)/2
-    const cx=narrow?w*.5+gap*Math.min(w/count,158):w*x
-    const cy=narrow?h*y:h*.52+gap*Math.min((h-48)/count,135)
-    coords.set(j,[cx,cy]);edges.push(s?[i,j]:[j,i])
-   })
-  })
- }
- if(personal){
-  const scale=Math.min(1,1.75/Math.sqrt(active.length))
-  for(const [j,[x,y]] of coords)coords.set(j,[w/2+(x-w/2)*scale,h/2+(y-h/2)*scale])
- }
- const T=3.6
- const prev=animate?(gLive.size?gLive:gPrev):new Map(),ok=prev.size>0
- const fallback=prev.get(i)||[w/2,h*.49]
- const ghostIds=ok?[...prev.keys()].filter(j=>!coords.has(j)):[]
- const cur=new Map()
- for(const [j,p] of coords)cur.set(j,ok?(prev.get(j)||fallback):p)
- if(ok)for(const j of ghostIds)cur.set(j,prev.get(j))
- const angle=(A,B)=>Math.atan2(B[1]-A[1],B[0]-A[0])*180/Math.PI
- const delay=k=>'-'+(((k*.83)%T).toFixed(2))+'s'
- let markup='<svg><defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#87bde7" stop-opacity="0"/><stop offset=".28" stop-color="#87bde7" stop-opacity=".55"/><stop offset=".5" stop-color="#dcefff" stop-opacity="1"/><stop offset=".72" stop-color="#87bde7" stop-opacity=".55"/><stop offset="1" stop-color="#87bde7" stop-opacity="0"/></linearGradient></defs>'
- const haloDelay=new Map(),sparkPairs=[]
- edges.forEach(([a,b],k)=>{
-  const A=cur.get(a),B=cur.get(b)
-  if(!A||!B)return
-  const [x1,y1,x2,y2]=cut(A,B)
-  if(!haloDelay.has(b))haloDelay.set(b,delay(k))
-  sparkPairs.push([a,b])
-  markup+='<line class="edge" data-a="'+a+'" data-b="'+b+'" x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'"/>'
-  markup+='<g class="spark" style="--x1:'+x1.toFixed(1)+'px;--y1:'+y1.toFixed(1)+'px;--x2:'+x2.toFixed(1)+'px;--y2:'+y2.toFixed(1)+'px;--rot:'+angle(A,B).toFixed(1)+'deg;animation-delay:'+delay(k)+'"><rect x="-52" y="-0.6" width="52" height="1.2" rx="0.6"/></g>'
- })
- markup+='</svg>'
- for(const [x,y,l] of notes)markup+='<small class="key" style="left:'+x+'px;top:'+y+'px">'+l+'</small>'
- if(personal)for(const [j,[x,y]] of coords){
-  related(j).slice(-6).forEach((r,k)=>{
-   const a=-.85+k*2.4,dx=Math.cos(a)*56,dy=Math.sin(a)*56
-   markup+='<button class="leaf" title="'+esc(r.title)+'" aria-label="'+esc(r.title)+'" data-a="record" data-id="'+historyList.indexOf(r)+'" style="left:'+(x+dx)+'px;top:'+(y+dy)+'px;--rot:'+a+'rad"></button>'
-  })
- }
- for(const [j,[x,y]] of coords){
-  const count=related(j).length,p=cur.get(j),[hx,hy]=[p[0],p[1]],hd=haloDelay.get(j)
-  markup+='<button class="pin '+(j===i?'core ':'')+(count||mastered[j]?'live':'')+'" data-a="node" data-id="'+j+'" style="left:'+hx.toFixed(1)+'px;top:'+hy.toFixed(1)+'px">'+(hd?'<i class="halo" style="animation-delay:'+hd+'"></i>':'')+'<b></b><span>'+esc(topicName(j))+(count?' · '+count:'')+'</span></button>'
- }
- for(const j of ghostIds){
-  const [gx,gy]=prev.get(j)
-  markup+='<button class="pin ghost" data-id="'+j+'" style="left:'+gx.toFixed(1)+'px;top:'+gy.toFixed(1)+'px"><b></b><span>'+esc(topicName(j))+'</span></button>'
- }
- plane.innerHTML='<div class="world">'+markup+'</div>'
- const world=$('.world')
- const settle=()=>{
-  for(const [j,q] of coords){
-   const el=plane.querySelector('.pin[data-id="'+j+'"]:not(.ghost)')
-   if(el){el.style.left=q[0].toFixed(1)+'px';el.style.top=q[1].toFixed(1)+'px';el.style.transform=''}
+// —— 地图：canvas 力导向。所有节点铺开（浅蓝），聚焦某知识点时局部放大，其前置+后置变克莱因蓝放大，其余灰缩小；「总览」复位 ——
+const KLEIN='#002fa7'
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]
+const C_LIGHT=hex2rgb('#b9c0cd'),C_LIGHT_S=hex2rgb('#98a0b0')
+const C_KLEIN=hex2rgb('#002fa7'),C_KLEIN_S=hex2rgb('#3a6ad6')
+const C_GRAY=hex2rgb('#d4d8df'),C_GRAY_S=hex2rgb('#c3c8d0')
+const C_EDGE=hex2rgb('#cdd2da')
+const rgba=(c,a)=>'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+a+')'
+const lerp=(a,b,t)=>a+(b-a)*t
+const lerp3=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)]
+let gNodes=[],gEdges=[],builtKey=''
+let scale=1,ox=0,oy=0
+let selectedId=null,lastFocusId=undefined,hoverId=null
+let anim=null,cv=null,ctx=null,W=0,H=0,dpr=1,rafId=null,resizeCanvas=null,zoomTo=null
+let alpha=.03,panning=false,moved=false,dragNode=null
+let down={x:0,y:0},pointer={x:0,y:0},nodeMap=new Map(),clock=0
+function activeTopics(){return unique(historyList.filter(r=>!r.removed&&topics[r.i]).map(r=>r.i))}
+const REP=5600,REST=88,SPR=.045,CEN=.005,DAMP=.86,MAXV=30
+function tick(a){
+ const ns=gNodes
+ for(let i=0;i<ns.length;i++){
+  const p=ns[i]
+  for(let j=i+1;j<ns.length;j++){
+   const q=ns[j],dx=q.x-p.x,dy=q.y-p.y
+   let d2=dx*dx+dy*dy;if(d2<1)d2=1
+   const d=Math.sqrt(d2),f=REP*a/d2,ux=dx/d,uy=dy/d
+   p.vx-=ux*f;p.vy-=uy*f;q.vx+=ux*f;q.vy+=uy*f
   }
-  const els=[...plane.querySelectorAll('.world .spark')]
-  sparkPairs.forEach(([a,b],n)=>{
-   const el=els[n],A=coords.get(a),B=coords.get(b)
-   if(!el||!A||!B)return
-   const [x1,y1,x2,y2]=cut(A,B)
-   el.style.setProperty('--x1',x1.toFixed(1)+'px');el.style.setProperty('--y1',y1.toFixed(1)+'px')
-   el.style.setProperty('--x2',x2.toFixed(1)+'px');el.style.setProperty('--y2',y2.toFixed(1)+'px')
-   el.style.setProperty('--rot',angle(A,B).toFixed(1)+'deg')
-  })
-  world.classList.add('flowing');gPrev.clear();for(const [j,p] of coords)gPrev.set(j,p)
-  gLive=new Map(coords)
-  setTimeout(()=>plane.querySelectorAll('.pin.ghost').forEach(n=>n.remove()),460)
  }
- if(!ok||!animate){settle();transformGraph();return}
- const nodes=[...coords.keys()].map(j=>[j,plane.querySelector('.pin[data-id="'+j+'"]:not(.ghost)')]).filter(n=>n[1])
- const lines=[...plane.querySelectorAll('line.edge')].map(l=>({l,a:+l.dataset.a,b:+l.dataset.b}))
- const t0=performance.now(),span=620,ease=t=>t<.5?16*t*t*t*t*t:1-Math.pow(-2*t+2,5)/2
- cancelAnimationFrame(gAnim)
- gAnim=requestAnimationFrame(function step(now){
-  const k=Math.min(1,(now-t0)/span),e=ease(k),pos=new Map()
-  for(const [j,p] of cur){const q=coords.get(j)||p;pos.set(j,[p[0]+(q[0]-p[0])*e,p[1]+(q[1]-p[1])*e])}
-  gLive=pos
-  for(const [j,n] of nodes){const q=pos.get(j);if(!q)continue;n.style.left=q[0].toFixed(1)+'px';n.style.top=q[1].toFixed(1)+'px'}
-  for(const {l,a,b} of lines){const A=pos.get(a),B=pos.get(b);if(!A||!B)continue;const [x1,y1,x2,y2]=cut(A,B);l.setAttribute('x1',x1.toFixed(1));l.setAttribute('y1',y1.toFixed(1));l.setAttribute('x2',x2.toFixed(1));l.setAttribute('y2',y2.toFixed(1))}
-  if(k<1)gAnim=requestAnimationFrame(step);else settle()
- })
- transformGraph()
+ for(const e of gEdges){
+  const A=nodeMap.get(e.a),B=nodeMap.get(e.b)
+  if(!A||!B)continue
+  const ex=B.x-A.x,ey=B.y-A.y,dd=Math.sqrt(ex*ex+ey*ey)||1,ff=(dd-REST)*SPR*a,ux=ex/dd,uy=ey/dd
+  A.vx+=ux*ff;A.vy+=uy*ff;B.vx-=ux*ff;B.vy-=uy*ff
+ }
+ for(const n of ns){
+  n.vx-=n.x*CEN*a;n.vy-=n.y*CEN*a;n.vx*=DAMP;n.vy*=DAMP
+  const v=Math.hypot(n.vx,n.vy);if(v>MAXV){n.vx=n.vx/v*MAXV;n.vy=n.vy/v*MAXV}
+  if(n===dragNode)continue
+  n.x+=n.vx;n.y+=n.vy
+  n.x=Math.max(-1600,Math.min(1600,n.x));n.y=Math.max(-1600,Math.min(1600,n.y))
+ }
 }
-function transformGraph(){
- const world=$('.world');if(!world)return
- world.style.transform='translate('+offset[0]+'px,'+offset[1]+'px) scale('+zoomLevel+')'
- $('.percent').textContent=Math.round(zoomLevel*100)+'%'
+function buildLayout(){
+ let ids
+ if(personal)ids=activeTopics()
+ else ids=topics.map((t,i)=>i).filter(i=>topics[i])
+ const set=new Set(ids)
+ const edgeSet=new Set(),edges=[]
+ for(const i of ids)for(const j of(prior[i]||[]))if(set.has(j)){const k=j<i?j+','+i:i+','+j;if(!edgeSet.has(k)){edgeSet.add(k);edges.push({a:j,b:i,alpha:.1,c:C_EDGE.slice()})}}
+ const n=ids.length,R=Math.max(160,n*3.2)
+ const degOf=i=>(prior[i]||[]).filter(j=>set.has(j)).length+after(i).filter(j=>set.has(j)).length
+ gNodes=ids.map((id,k)=>{
+  const a=2*Math.PI*k/n-Math.PI/2
+  return {id,x:Math.cos(a)*R+(Math.random()*6-3),y:Math.sin(a)*R+(Math.random()*6-3),vx:0,vy:0,deg:degOf(id),r:0,vr:1,vc:C_LIGHT.slice(),vs:C_LIGHT_S.slice(),glow:0}
+ })
+ gEdges=edges
+ nodeMap=new Map(gNodes.map(nd=>[nd.id,nd]))
+ for(let k=0;k<360;k++)tick(1)
+ const maxDeg=Math.max(1,...gNodes.map(x=>x.deg))
+ for(const nd of gNodes)nd.r=4.5+Math.pow(nd.deg/maxDeg,1.5)*7
+ alpha=.03
+}
+function bbox(){
+ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9
+ for(const n of gNodes){x0=Math.min(x0,n.x-n.r);y0=Math.min(y0,n.y-n.r);x1=Math.max(x1,n.x+n.r);y1=Math.max(y1,n.y+n.r)}
+ return {w:x1-x0,h:y1-y0,cx:(x0+x1)/2,cy:(y0+y1)/2}
+}
+function fitScale(){
+ if(!gNodes.length)return 1
+ const b=bbox()
+ return Math.min(2.6,Math.max(.35,Math.min(W/b.w,H/b.h)*.9))
+}
+function fitTransform(){const b=bbox(),s=fitScale();return {s,ox:W/2-b.cx*s,oy:H/2-b.cy*s}}
+function focusTransform(id){
+ const nd=gNodes.find(n=>n.id===id)
+ if(!nd)return fitTransform()
+ const s=Math.min(2.8,Math.max(1.5,fitScale()*2.8))
+ return {s,ox:W/2-nd.x*s,oy:H/2-nd.y*s}
+}
+function animateTo(to,dur){zoomTo=null;anim={t0:performance.now(),dur,fo:ox,ft:oy,fs:scale,to:to.ox,tt:to.oy,ts:to.s}}
+function stepAnim(now){
+ if(!anim)return
+ const k=Math.min(1,(now-anim.t0)/anim.dur),e=k<.5?16*k*k*k*k*k:1-Math.pow(-2*k+2,5)/2
+ ox=anim.fo+(anim.to-anim.fo)*e;oy=anim.ft+(anim.tt-anim.ft)*e;scale=anim.fs+(anim.ts-anim.fs)*e
+ if(k>=1)anim=null
+}
+function applyView(animate,dur){
+ if(!W||!H)return
+ const to=selectedId==null?fitTransform():focusTransform(selectedId)
+ if(animate)animateTo(to,dur||(selectedId==null?720:820))
+ else{scale=to.s;ox=to.ox;oy=to.oy;anim=null;zoomTo=null}
+}
+function highlightSet(){
+ const f=selectedId??hoverId
+ if(f==null)return null
+ return new Set([f,...(prior[f]||[]),...after(f)])
+}
+function updateVisuals(){
+ const focus=selectedId??hoverId
+ const HSet=highlightSet()
+ for(const n of gNodes){
+  let tr,tc,ts,glow=0
+  if(!HSet){tr=1;tc=C_LIGHT;ts=C_LIGHT_S}
+  else if(n.id===focus){
+   tr=n.id===selectedId?1.36:1.2;tc=C_KLEIN;ts=C_KLEIN_S
+   if(n.id===selectedId)glow=.74+.26*Math.sin(clock*3.4)
+  }
+  else if(HSet.has(n.id)){tr=1.16;tc=C_KLEIN;ts=C_KLEIN_S}
+  else{tr=.66;tc=C_GRAY;ts=C_GRAY_S}
+  n.vr+=(tr-n.vr)*.16;n.vc=lerp3(n.vc,tc,.16);n.vs=lerp3(n.vs,ts,.16);n.glow=glow
+ }
+ for(const e of gEdges){
+  let ta,tc
+  if(!HSet){ta=.34;tc=C_EDGE}
+  else if(e.a===focus||e.b===focus){ta=.8;tc=C_KLEIN}
+  else if(HSet.has(e.a)&&HSet.has(e.b)){ta=.46;tc=C_KLEIN}
+  else if(HSet.has(e.a)||HSet.has(e.b)){ta=.2;tc=C_KLEIN}
+  else{ta=.1;tc=C_GRAY}
+  e.alpha+=(ta-e.alpha)*.16;e.c=lerp3(e.c,tc,.16)
+ }
+}
+function draw(){
+ if(!ctx)return
+ ctx.setTransform(dpr,0,0,dpr,0,0)
+ ctx.clearRect(0,0,W,H)
+ ctx.lineCap='round'
+ const pos=new Map(gNodes.map(n=>[n.id,n]))
+ for(const e of gEdges){
+  const A=pos.get(e.a),B=pos.get(e.b);if(!A||!B)continue
+  ctx.strokeStyle=rgba(e.c,e.alpha);ctx.lineWidth=e.alpha>.5?1.7:e.alpha>.28?1.3:1.05
+  ctx.beginPath();ctx.moveTo(A.x*scale+ox,A.y*scale+oy);ctx.lineTo(B.x*scale+ox,B.y*scale+oy);ctx.stroke()
+ }
+ const HSet=highlightSet()
+ const focus=selectedId??hoverId
+ const fsK=Math.min(1.5,Math.max(.45,scale/(fitScale()||1)))
+ for(const n of gNodes){
+  const sx=n.x*scale+ox,sy=n.y*scale+oy,r=Math.max(1,n.vr*n.r*scale)
+  ctx.save()
+  if(n.glow>0){ctx.shadowColor='rgba(0,47,167,'+n.glow.toFixed(2)+')';ctx.shadowBlur=16*Math.min(scale,2)}
+  ctx.fillStyle=rgba(n.vc,1);ctx.beginPath();ctx.arc(sx,sy,r,0,6.2832);ctx.fill()
+  ctx.restore()
+  ctx.strokeStyle=rgba(n.vs,1);ctx.lineWidth=1.4;ctx.stroke()
+  if(n.glow>0){ctx.beginPath();ctx.arc(sx,sy,r+4*Math.min(scale,2),0,6.2832);ctx.strokeStyle='rgba(0,47,167,.35)';ctx.lineWidth=1.2;ctx.stroke()}
+ }
+ const labels=[]
+ for(const n of gNodes){
+  const sx=n.x*scale+ox,sy=n.y*scale+oy,r=Math.max(1,n.vr*n.r*scale)
+  const hot=n.id===selectedId||n.id===focus||(HSet&&HSet.has(n.id))
+  const fs=Math.round((n.id===selectedId?13:hot?11.5:10.5)*fsK)
+  const lbl=topicName(n.id)
+  ctx.font='500 '+fs+'px system-ui,-apple-system,"Segoe UI",sans-serif'
+  const w=ctx.measureText(lbl).width
+  const h=fs+4
+  const ax=sx,ay=sy+r+5+h/2
+  labels.push({lbl,fs,w,h,hot,cx:ax,cy:ay})
+ }
+ ctx.textAlign='center';ctx.textBaseline='top'
+ for(const L of labels){
+  ctx.font='500 '+L.fs+'px system-ui,-apple-system,"Segoe UI",sans-serif'
+  ctx.fillStyle=L.hot?'#002fa7':'rgba(92,99,112,.82)'
+  ctx.fillText(L.lbl,L.cx,L.cy-L.h/2)
+ }
+ const pc=$('.percent');if(pc)pc.textContent=Math.round(scale*100)+'%'
+}
+function hitNode(mx,my){
+ for(const n of gNodes){
+  const sx=n.x*scale+ox,sy=n.y*scale+oy,r=Math.max(8,n.vr*n.r*scale)
+  if((mx-sx)*(mx-sx)+(my-sy)*(my-sy)<=r*r)return n
+ }
+ return null
+}
+function select(id){
+ if(id==null)return
+ if(id===selectedId){info();return}
+ nodeStack.push(focusId)
+ focusId=id;selectedId=id;lastFocusId=id
+ alpha=Math.max(alpha,.5)
+ info();if(resizeCanvas)resizeCanvas();applyView(true);draw()
+}
+function overview(){
+ selectedId=null;lastFocusId=focusId
+ applyView(true);draw()
 }
 function graphZoom(k,x=0,y=0){
- const z=Math.min(2.6,Math.max(.4,zoomLevel*k))
- offset=[x-(x-offset[0])*z/zoomLevel,y-(y-offset[1])*z/zoomLevel];zoomLevel=z;transformGraph()
+ anim=null
+ const z=Math.min(3,Math.max(.3,(zoomTo?zoomTo.s:scale)*k))
+ zoomTo={s:z,mx:W/2+x,my:H/2+y}
+}
+function smoothZoom(){
+ const z=zoomTo.s
+ if(Math.abs(z-scale)<.002){scale=z;zoomTo=null;return}
+ const px=zoomTo.mx,py=zoomTo.my
+ const wx=(px-ox)/scale,wy=(py-oy)/scale
+ scale=scale+(z-scale)*.3
+ ox=px-wx*scale;oy=py-wy*scale
 }
 function bindGraph(){
+ anim=null;zoomTo=null
  const plane=$('#plane');if(!plane)return
+ if(!plane.querySelector('canvas'))plane.innerHTML='<canvas></canvas>'
+ cv=plane.querySelector('canvas');ctx=cv.getContext('2d');dpr=Math.min(2,window.devicePixelRatio||1)
+ const size=()=>{W=plane.clientWidth;H=plane.clientHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+'px';cv.style.height=H+'px'};resizeCanvas=size
+ size()
  if(window.graphObserver)window.graphObserver.disconnect()
- window.graphObserver=new ResizeObserver(()=>{
-  clearTimeout(window.graphResizeTimer)
-  window.graphResizeTimer=setTimeout(()=>drawGraph(false,true),140)
- })
+ window.graphObserver=new ResizeObserver(()=>{clearTimeout(window.graphResizeTimer);window.graphResizeTimer=setTimeout(()=>{const pw=W,ph=H;size();if(W!==pw||H!==ph)applyView(true,280);draw()},60)})
  window.graphObserver.observe(plane)
  plane.onwheel=e=>{e.preventDefault();const r=plane.getBoundingClientRect();graphZoom(Math.exp(-e.deltaY*.002),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)}
- plane.onpointerdown=e=>{if(!e.target.closest('button')){dragState=[e.clientX-offset[0],e.clientY-offset[1]];plane.setPointerCapture(e.pointerId);plane.classList.add('drag')}}
- plane.onpointermove=e=>{if(dragState){offset=[e.clientX-dragState[0],e.clientY-dragState[1]];transformGraph()}}
- plane.onpointerup=plane.onpointercancel=()=>{dragState=null;plane.classList.remove('drag')}
+ plane.onpointerdown=e=>{
+  zoomTo=null
+  const r=plane.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top
+  down={x:mx,y:my};pointer={x:mx,y:my};moved=false
+  const hit=hitNode(mx,my)
+  if(hit){dragNode=hit;hit.vx=0;hit.vy=0;alpha=Math.max(alpha,.35);anim=null}
+  else panning=true
+  try{plane.setPointerCapture(e.pointerId)}catch(_){}
+ }
+ plane.onpointermove=e=>{
+  const r=plane.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top
+  if(dragNode){
+   dragNode.x=(mx-ox)/scale;dragNode.y=(my-oy)/scale
+   if(Math.hypot(mx-down.x,my-down.y)>4)moved=true
+   alpha=Math.max(alpha,.25);draw();return
+  }
+  if(panning){
+   ox+=mx-pointer.x;oy+=my-pointer.y;pointer={x:mx,y:my};anim=null
+   if(Math.hypot(mx-down.x,my-down.y)>4)moved=true;draw();return
+  }
+  const h=hitNode(mx,my);hoverId=h?h.id:null
+  plane.style.cursor=hoverId!=null?'pointer':'grab'
+ }
+ plane.onpointerup=e=>{
+  const r=plane.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top
+  const was=dragNode
+  if(panning){panning=false;if(!moved)overview()}
+  else if(was){dragNode=null;alpha=Math.max(alpha,.2);if(!moved)select(was.id)}
+  else if(!moved){const h=hitNode(mx,my);if(h)select(h.id)}
+  try{plane.releasePointerCapture(e.pointerId)}catch(_){}
+ }
+ plane.ondblclick=e=>{
+  if(panning)return
+  const r=plane.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top
+  const h=hitNode(mx,my)
+  if(!h||h.id!==selectedId)return
+  const nd=gNodes.find(n=>n.id===h.id)
+  if(nd){const s=Math.min(3.4,scale*1.14);animateTo({s,ox:W/2-nd.x*s,oy:H/2-nd.y*s},900)}
+ }
+ plane.onpointercancel=()=>{panning=false;dragNode=null;moved=false}
+ plane.onpointerleave=()=>{hoverId=null}
  drawGraph()
+ if(rafId==null)rafId=requestAnimationFrame(loop)
+}
+function loop(){
+ if(anim)stepAnim(performance.now())
+ if(cv&&cv.isConnected){
+  clock=performance.now()/1000
+  if(zoomTo)smoothZoom()
+  if(alpha>.004&&!panning){tick(alpha);alpha+=(.03-alpha)*.01}
+  updateVisuals();draw()
+ }
+ else if(cv&&!cv.isConnected){rafId=null;return}
+ rafId=requestAnimationFrame(loop)
+}
+function drawGraph(reset=false,animate=true){
+ const plane=$('#plane');if(!plane)return
+ if(!cv||cv.parentElement!==plane){bindGraph();return}
+ const key=personal?'p':'l'
+ const rebuilt=(key!==builtKey)
+ if(rebuilt){buildLayout();builtKey=key}
+ const fresh=(lastFocusId===undefined)
+ const focusChanged=focusId!==lastFocusId
+ if(fresh){selectedId=null}
+ else if(focusChanged){selectedId=focusId}
+ else if(reset||rebuilt){selectedId=null}
+ if(selectedId!=null&&!gNodes.some(n=>n.id===selectedId))selectedId=null
+ lastFocusId=focusId
+ if(personal&&!gNodes.length){
+  plane.innerHTML='<div class="empty">'+icon('network')+'<h2>从一个问题开始</h2><p>提问后，归档的知识会在这里生长。</p>'+B('chat','向 AI 提问','','primary')+'</div>'
+  cv=null;ctx=null;return
+ }
+ applyView(animate&&!fresh&&!rebuilt)
+ draw()
 }

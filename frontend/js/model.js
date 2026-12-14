@@ -84,6 +84,76 @@ function match(q,prev){
 function suggestTopic(s){
  return topics.map((t,i)=>[i,Math.max(0,...[t.title,...t.keywords.split(' ')].filter(w=>w.length>1&&s.toLowerCase().includes(w.toLowerCase())).map(w=>w.length))]).sort((a,b)=>b[1]-a[1]).find(a=>a[1])?.[0]??-1
 }
+function buildWebpageContext(excerpt='',rec=null){
+ const p=rec?.page||(typeof pageNum==='number'?pageNum:1)
+ const idx=(typeof focusId==='number'&&topics[focusId])?focusId:(typeof pageTopic==='function'?pageTopic(p):0)
+ const viewMap={
+  map:typeof personal!=='undefined'&&personal?'我的地图（个人知识地图）':'知识地图（教材知识关系）',
+  split:'分屏学习（原书+知识地图）',
+  reader:'原书阅读器',
+  practice:'题型练习',
+  home:'学习概览',
+  archive:'笔记与归档',
+  paths:'全书路径'
+ }
+ const viewName=(typeof screen==='string'&&viewMap[screen])||'探索工作台'
+ const ch=typeof chapterAt==='function'?chapterAt(p):null
+ const en=typeof entryAt==='function'?entryAt(p):null
+ const loc=ch?(ch.number+' '+ch.title+(en?' · §'+en.number+' '+en.title:'')):''
+ const topicPage=j=>{
+  if(typeof sourcePage==='function'){const sp=sourcePage(j);if(sp)return sp}
+  return (typeof byNum!=='undefined'&&byNum[topics[j]?.refs?.[0]]?.pdf_page)||''
+ }
+ const focusTitle=topics[idx]?.title||'未分类'
+ const focusSummary=(topics[idx]?.summary||'').trim().slice(0,140)
+ const priorList=(typeof prior!=='undefined'&&Array.isArray(prior[idx]))?prior[idx].slice(0,5):[]
+ const afterList=(typeof after==='function'?after(idx):[]).slice(0,5)
+ const bLabel=typeof beforeLabel==='string'?beforeLabel:'前置知识'
+ const aLabel=typeof afterLabel==='string'?afterLabel:'后续学习'
+ const priorText=priorList.length?priorList.map(j=>{const tp=topicPage(j);return (topics[j]?.title||'未分类')+(tp?'(PDF '+tp+')':'')}).join('、'):'暂无（基础起点概念）'
+ const afterText=afterList.length?afterList.map(j=>topics[j]?.title||'未分类').join('、'):'暂无'
+ let pracText='暂无'
+ if(typeof getPracticeBank==='function'){
+  const typeCounts=new Map()
+  for(const item of getPracticeBank()){
+   if((item.topics||[]).includes(idx)||(item.steps||[]).some(s=>s.i===idx)){
+    const tp=item.type||'综合练习'
+    typeCounts.set(tp,(typeCounts.get(tp)||0)+1)
+   }
+  }
+  if(typeCounts.size)pracText=[...typeCounts.entries()].slice(0,4).map(([k,n])=>k+'('+n+'题)').join('、')
+ }
+ let stateParts=[],riskText=''
+ if(typeof mastery!=='undefined'&&typeof mastery.allStats==='function'){
+  const mAll=mastery.allStats()
+  for(const j of [...new Set([idx,...priorList])]){
+   const s=mAll[j]
+   if(s&&s.status!=='unseen')stateParts.push((topics[j]?.title||'未分类')+'['+s.label+(s.score!=null?'·'+s.score+'%':'')+']')
+  }
+  const risks=(mAll[idx]?.risk||[]).slice(0,4).map(j=>topics[j]?.title).filter(Boolean)
+  if(risks.length)riskText='；前置薄弱预警：'+risks.join('、')
+ }else if(typeof learningStatus==='function'){
+  for(const j of [...new Set([idx,...priorList])]){
+   const st=learningStatus(j)
+   if(st)stateParts.push((topics[j]?.title||'未分类')+'['+st+']')
+  }
+ }
+ const masteryText=(stateParts.length?stateParts.join('，'):'当前及前置节点均未深入练习')+riskText
+ const quoteMatch=String(excerpt||'').match(/引用[：:]\s*([\s\S]+)/)
+ const rawQuote=(rec?.quote||(quoteMatch?quoteMatch[1]:'')).trim().slice(0,240)
+ const lines=[
+  '【当前网页实时上下文】',
+  '- 所在教材：《'+activeBook.meta.book+'》｜当前视图：'+viewName,
+  '- 当前停留位置：PDF 第 '+p+' 页'+(loc?'（'+loc+'）':'')+'｜当前焦点节点：「'+focusTitle+'」',
+  focusSummary?'- 焦点节点概要：'+focusSummary:'',
+  '- 画面左侧【'+bLabel+'】：'+priorText,
+  '- 画面右侧【'+aLabel+'】：'+afterText,
+  '- 关联练习题型：'+pracText,
+  '- 用户个人地图状态：'+masteryText,
+  rawQuote?'- 用户划选原文引用：'+rawQuote:''
+ ].filter(Boolean)
+ return lines.join('\n').slice(0,860)
+}
 async function askQuestion(q,prev,excerpt="",opts={}){
  let retrieved={passages:[],elapsedMs:0}
  try{
@@ -95,12 +165,16 @@ async function askQuestion(q,prev,excerpt="",opts={}){
   const base=lesson(k)
   return {...base,q,offline:true,citations:retrieved.passages.slice(0,2).map(p=>({page:p.page,snippet:p.snippet||p.text,verified:false})),ragPassages:retrieved.passages,ragMs:retrieved.elapsedMs}
  }
- const context=prev?'上轮问题：'+prev.q.slice(0,150)+'\n上轮要点：'+(prev.summary||'').slice(0,200)+'\n本轮问题：':''
- const passagesPayload=retrieved.passages.map(p=>({page:p.page,text:p.text.slice(0,750),score:p.score}))
- const fullQuestion=context+excerpt+q+'\n若问题暴露出具体理解困难，请在解答后单独写一行「诊断追问：」并提出一个不超过80字的简短问题来区分可能原因。普通问题省略这一行。请在解答正文末尾、归类信息之前另起两行，分别写「知识标题：」和「学习要点：」，提炼本轮核心概念和一条独立可读的结论。'
+ const curRecord=typeof historyList!=='undefined'?historyList?.at(-1):null
+ const pageCtx=buildWebpageContext(excerpt,curRecord?.q===q?curRecord:null)
+ const prevCtx=prev?'【上轮对话参考】\n上轮问题：'+prev.q.slice(0,120)+'\n上轮要点：'+(prev.summary||'').slice(0,160)+'\n':''
+ const qBlock='【学生本轮提问】\n'+q
+ const budget=Math.max(0,1950-qBlock.length-2)
+ const ctxJoined=(pageCtx+(prevCtx?'\n'+prevCtx:'')).trim().slice(0,budget)
+ const fullQuestion=ctxJoined?ctxJoined+'\n\n'+qBlock:qBlock
  let rawAnswer='',nodeName='',qaId=0,isMock=false,citations=[]
  try{
-  const res=await fetch(auth.base+'/qa/ask/stream',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.token},body:JSON.stringify({subject_id:auth.subject,question:fullQuestion,passages:passagesPayload}),signal:AbortSignal.timeout(65000)})
+  const res=await fetch(auth.base+'/qa/ask/stream',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.token},body:JSON.stringify({subject_id:auth.subject,question:fullQuestion,passages:retrieved.passages.map(p=>({page:p.page,text:p.text.slice(0,750),score:p.score}))}),signal:AbortSignal.timeout(65000)})
   if(!res.ok||!res.body)throw Error('stream_'+res.status)
   const reader=res.body.getReader(),dec=new TextDecoder()
   let buf='',curEvent='message'
@@ -123,7 +197,7 @@ async function askQuestion(q,prev,excerpt="",opts={}){
   }
  }catch(streamErr){
   if(String(streamErr.message||'').startsWith('stream_4'))throw Error('问答请求失败 ('+streamErr.message.slice(7)+')，请检查登录和学科配置。')
-  const res=await fetch(auth.base+'/qa/ask',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.token},body:JSON.stringify({subject_id:auth.subject,question:fullQuestion,passages:passagesPayload}),signal:AbortSignal.timeout(60000)})
+  const res=await fetch(auth.base+'/qa/ask',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.token},body:JSON.stringify({subject_id:auth.subject,question:fullQuestion,passages:retrieved.passages.map(p=>({page:p.page,text:p.text.slice(0,750),score:p.score}))}),signal:AbortSignal.timeout(60000)})
   if(!res.ok)throw Error('问答请求失败 ('+res.status+')，请检查登录和学科配置。')
   const data=await res.json()
   isMock=!!data.mock
@@ -135,10 +209,21 @@ async function askQuestion(q,prev,excerpt="",opts={}){
  if(isMock)return {q,answer:'后端当前处于 Mock 模式，未生成真实解答。',i:-1,removed:true,citations,ragPassages:retrieved.passages,ragMs:retrieved.elapsedMs}
  let i=topics.findIndex(t=>t.title===nodeName)
  if(i<0)i=suggestTopic(q+' '+nodeName)
- const extra=rawAnswer.match(/(?:^|\n)[「* ]*知识标题[：:」* ]+([^\n]+)\n[「* ]*学习要点[：:」* ]+([^\n]+)/)
- const followup=rawAnswer.match(/(?:^|\n)[「* ]*诊断追问[：:」* ]+([^\n]+)/)?.[1]?.trim().slice(0,160)
- const fullAnswer=extra?rawAnswer.replace(extra[0],'').trim()||extra[2]:rawAnswer
- const answer=followup?fullAnswer.replace(/(?:^|\n)[「* ]*诊断追问[：:」* ]+[^\n]+/,'').trim():fullAnswer
- const summary=extra?.[2]?.trim()||answer.split(/(?<=[。！？])/).find(s=>s.trim().length>9)?.trim().slice(0,160)||rawAnswer.slice(0,150)
- return {q,answer,followup,summary,title:extra?.[1]?.trim().slice(0,45)||q.slice(0,28),i,removed:i<0,qa:qaId,citations,ragPassages:retrieved.passages,ragMs:retrieved.elapsedMs}
+ const titleRx=/(?:^|\n)[ \t\-\*•]*(?:\*\*|__)?[「【]?知识标题[」】]?(?:\*\*|__)?[ \t]*[：:][ \t]*([^\n]+)/
+ const summaryRx=/(?:^|\n)[ \t\-\*•]*(?:\*\*|__)?[「【]?学习要点[」】]?(?:\*\*|__)?[ \t]*[：:][ \t]*([^\n]+)/
+ const followupRx=/(?:^|\n)[ \t\-\*•]*(?:\*\*|__)?[「【]?诊断追问[」】]?(?:\*\*|__)?[ \t]*[：:][ \t]*([^\n]+)/
+ const cleanLine=s=>(s||'').trim().replace(/^(?:\*\*|__)|(?:\*\*|__)$/g,'')
+ const titleMatch=rawAnswer.match(titleRx)
+ const summaryMatch=rawAnswer.match(summaryRx)
+ const followupMatch=rawAnswer.match(followupRx)
+ const followup=cleanLine(followupMatch?.[1]).slice(0,160)
+ const stripped=rawAnswer
+  .replace(new RegExp(titleRx.source,'g'),'')
+  .replace(new RegExp(summaryRx.source,'g'),'')
+  .replace(new RegExp(followupRx.source,'g'),'')
+  .replace(/\n{3,}/g,'\n\n')
+  .trim()
+ const answer=stripped||cleanLine(summaryMatch?.[1])||rawAnswer.trim()
+ const summary=cleanLine(summaryMatch?.[1])||answer.split(/(?<=[。！？])/).find(s=>s.trim().length>9)?.trim().slice(0,160)||rawAnswer.slice(0,150)
+ return {q,answer,followup,summary,title:cleanLine(titleMatch?.[1]).slice(0,45)||q.slice(0,28),i,removed:i<0,qa:qaId,citations,ragPassages:retrieved.passages,ragMs:retrieved.elapsedMs}
 }

@@ -42,7 +42,7 @@ class CitationOut(BaseModel):
 
 class AskRequest(BaseModel):
     subject_id: int = Field(..., description="学科 ID")
-    question: str = Field(..., min_length=1, max_length=2000, description="学生的问题")
+    question: str = Field(..., min_length=1, max_length=3200, description="学生的问题")
     mock: bool = Field(False, description="是否强制使用 Mock 归类（不调用真实大模型）")
     passages: list[PassageIn] = Field(
         default_factory=list,

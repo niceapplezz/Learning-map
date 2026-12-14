@@ -125,6 +125,7 @@ function movePage(n,remember=true,ratio=0,dir=0,opts={}){
  if(!peeking){
   peekOrigin=null
   rememberReading(pageNum)
+  if(typeof navStack!=='undefined'&&!$('#reader'))navStack.push({screen,pageNum,focusId,ratio:scrollYratio})
   if(remember&&pageNum!==n)backPages.push({pageNum,scrollYratio,focusId})
  }
  $('#reader')?.classList.remove('quiet')

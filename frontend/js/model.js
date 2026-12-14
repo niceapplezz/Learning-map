@@ -75,7 +75,7 @@ async function askQuestion(q,prev,excerpt="",opts={}){
  }catch{}
  const k=match(q,prev)
  if(!auth){
-  if(k==null)return {q,i:-1,answer:'离线示例暂时无法解答这个问题。请连接项目后端。',removed:true,citations:retrieved.passages.slice(0,2).map(p=>({page:p.page,snippet:p.snippet||p.text,verified:false})),ragPassages:retrieved.passages,ragMs:retrieved.elapsedMs}
+  if(k==null)return {q,i:-1,answer:'离线示例暂时无法解答这个问题。可以切换到项目后端，或试试下面的示例。',removed:true,citations:retrieved.passages.slice(0,2).map(p=>({page:p.page,snippet:p.snippet||p.text,verified:false})),ragPassages:retrieved.passages,ragMs:retrieved.elapsedMs}
   const base=lesson(k)
   return {...base,q,offline:true,citations:retrieved.passages.slice(0,2).map(p=>({page:p.page,snippet:p.snippet||p.text,verified:false})),ragPassages:retrieved.passages,ragMs:retrieved.elapsedMs}
  }

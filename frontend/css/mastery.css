@@ -72,7 +72,20 @@ nav button{padding:0 clamp(12px,1.2vw,20px)}
 .pin.m-risk b{box-shadow:0 0 0 3px #f6c98e}
 .pin span .mRiskHint{color:#b05e17}
 
+/* Dual-mode map switcher (聚焦 <-> 全景) & Panorama Canvas polish */
+.graphTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.mapMode{display:inline-flex;align-items:center;padding:3px;border-radius:40px;gap:2px;background:#ffffff8c;backdrop-filter:blur(10px);box-shadow:var(--lens-shadow)}
+.mapMode button{font-size:13px;padding:5px 11px;border-radius:32px;color:#5a6672}
+.mapMode button:hover{color:#121519;background:#565d6810}
+.mapMode .on{background:#eaf5ff;color:#002fa7;font-weight:600;box-shadow:inset 0 0 0 1px #b8d7f2}
+#graph .graphbar .graphTools>button{border-radius:40px;font-size:13px;padding:6px 12px;background:#ffffff8c;backdrop-filter:blur(10px);box-shadow:var(--lens-shadow)}
+#graph .graphbar .graphTools>button:hover{background:#fff}
+#plane canvas{display:block;width:100%;height:100%}
+.minicv{position:absolute;inset:0;width:100%;height:100%}
+
 @media(max-width:720px){
  #graph .masteryBar{left:12px;right:12px;bottom:58px;max-width:none;border-radius:16px}
  .nbBack{left:14px;bottom:70px}
+ .graphTools{gap:5px}
+ .mapMode button,#graph .graphbar .graphTools>button{padding:5px 9px;font-size:12px}
 }

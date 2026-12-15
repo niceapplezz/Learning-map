@@ -79,6 +79,7 @@ function render(){
  $('#surface').scrollTop=0
  bindPDF();bindGraph();bindGoal()
  if(screen==='practice')practice.bind()
+ if(screen==='home'&&typeof drawMiniMap==='function')drawMiniMap(pageTopic(pageNum))
  syncSegs(segFrom)
  if(panel==='chat')chatContext()
 }
@@ -141,7 +142,8 @@ const act={
  topic:i=>topic(+i),info,
  backNode:()=>{focusId=nodeStack.pop();drawGraph();info()},
  local:()=>{personal=false;drawGraph();segOn('#graph .switch','local')},personal:()=>{personal=true;drawGraph();segOn('#graph .switch','personal')},
- in:()=>graphZoom(1.2),out:()=>graphZoom(.83),fit:()=>drawGraph(),
+ mapFocus:()=>setMapStyle('focus'),mapForce:()=>setMapStyle('force'),overview:()=>overview(),
+ in:()=>graphZoom(1.2),out:()=>graphZoom(.83),fit:()=>mapStyle==='force'?overview():drawGraph(true,true),
  master:()=>{mastered[focusId]=!mastered[focusId];persist();drawGraph();info()},
  archiveTab:id=>{archiveTab=id;render()},note:()=>editMemo(),memo:j=>editMemo(+j),
  saveMemo:j=>{const text=$('#memo').value.trim();if(!text)return; if(j==='')state.memo.unshift({id:trailId(),trail:trailOnPage(pageNum),text,page:pageNum,at:Date.now()});else state.memo[j].text=text;save();closeSide();selectedText='';if(screen==='archive')render();toast('笔记已保存')},
@@ -194,3 +196,4 @@ else if(request.get('book')===bookId&&['read','start','map','toc'].includes(open
 if(openMode==='notes')notebook.actions.notebookExample()
 if(openMode==='crop')collection.startWhenReady()
 collection.init()
+window.addEventListener('resize',()=>{if(screen==='home'&&typeof drawMiniMap==='function')drawMiniMap(pageTopic(pageNum))})

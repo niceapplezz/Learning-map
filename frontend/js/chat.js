@@ -12,7 +12,7 @@ function chat(){
  (j===historyList.length-1&&!busy?B('diagnoseChat',/不懂|不会|不明白|为什么|看不|怎么|卡住|不理解/.test(r.q)?'还卡在哪一步？一起找原因':'深入诊断',j,'aiGuide'):'')+
  (r.summary?'<div class="receipt">'+B('collectReply','收集',j,'text')+B('clipAnswer',icon('plus')+' 加入笔记',j,'text')+B('record',icon('network')+(r.removed?'整理归档':'已归档 · '+esc(r.title)),j,'text')+(topics[r.i]?B('showMap','知识地图',j,'soft')+B('refs','原书出处',j,'soft'):'')+'</div>':'')+(library[offline.followups?.[r.k]]&&j===historyList.length-1?row('ask',library[offline.followups[r.k]][2],offline.followups[r.k]):'')).join('')
  const suggest=suggestionsFor(focusId)
- showSide('chat',icon('spark')+' AI 对话',B('new',icon('plus')+' 新对话','','text')+msgs+(busy?'<p>正在整理回答…</p>':(!msgs?'<h2>想了解哪一部分？</h2><p>'+(auth?'提问会结合引用和上一轮摘要。':!library.length?'本书暂无预设问答，请连接项目后端。':'离线模式使用预设问答，可连接项目后端自由提问。')+'</p>'+suggest.map(k=>row('ask',library[k][2],k)).join(''):'')))
+ showSide('chat',icon('spark')+' AI 对话',B('new',icon('plus')+' 新对话','','text')+msgs+(busy?'<p>正在整理回答…</p>':(!msgs?'<h2>想了解哪一部分？</h2><p>'+(auth?'提问会自动结合当前知识地图、前置/后续关系与原书页码。':!library.length?'本书暂无预设问答，请连接项目后端。':'离线模式使用预设问答，可连接项目后端自由提问。')+'</p>'+suggest.map(k=>row('ask',library[k][2],k)).join(''):'')))
  chatContext()
  if(msgs)$('#content').scrollTop=$('#content').scrollHeight
  if(innerWidth>720)askBox.focus()

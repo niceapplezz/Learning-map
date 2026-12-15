@@ -192,12 +192,15 @@ function drawFocusGraph(reset=true,animate=true){
  const mAll=typeof mastery!=='undefined'?mastery.allStats():[]
  for(const [j,[x,y]] of coords){
   const count=related(j).length,p=cur.get(j),[hx,hy]=[p[0],p[1]],hd=haloDelay.get(j),ms=mAll[j]
-  const mCls=ms&&ms.status!=='unseen'?' m-'+ms.status:''
-  const rCls=ms?.risk?.length&&ms.status!=='weak'?' m-risk':''
-  const subLabel=weak.includes(j)?'<small class="weakPoint">待练习</small>':
-   personal?(ms&&ms.score!=null?'<small>'+esc(ms.label)+' · '+ms.score+'%</small>'+(ms.risk?.length?'<small class="mRiskHint">前置待补</small>':''):(learningStatus(j)?'<small>'+esc(learningStatus(j))+'</small>':'')):
-   count?' · '+count:''
-  markup+='<button class="pin '+(j===i?'core ':'')+(count||mastered[j]||learningStatus(j)==='验证通过'?'live':'')+mCls+rCls+'" data-a="node" data-id="'+j+'" style="left:'+hx.toFixed(1)+'px;top:'+hy.toFixed(1)+'px">'+(hd?'<i class="halo" style="animation-delay:'+hd+'"></i>':'')+'<b></b><span>'+esc(topicName(j))+subLabel+'</span></button>'
+  const mCls=personal&&ms&&ms.status!=='unseen'?' m-'+ms.status:''
+  const rCls=personal&&ms?.risk?.length&&ms.status!=='weak'?' m-risk':''
+  const warm=personal&&ms&&(ms.status==='weak'||ms.status==='shaky')
+  const showHalo=hd&&!warm&&!(personal&&weak.includes(j))
+  const subLabel=personal
+   ?(weak.includes(j)?'<small class="weakPoint">待练习</small>':
+    (ms&&ms.score!=null?'<small>'+esc(ms.label)+' · '+ms.score+'%</small>'+(ms.risk?.length?'<small class="mRiskHint">前置待补</small>':''):(learningStatus(j)?'<small>'+esc(learningStatus(j))+'</small>':'')))
+   :(count?' · '+count:'')
+  markup+='<button class="pin '+(j===i?'core ':'')+(count||mastered[j]||learningStatus(j)==='验证通过'?'live':'')+mCls+rCls+'" data-a="node" data-id="'+j+'" style="left:'+hx.toFixed(1)+'px;top:'+hy.toFixed(1)+'px">'+(showHalo?'<i class="halo" style="animation-delay:'+hd+'"></i>':'')+'<b></b><span>'+esc(topicName(j))+subLabel+'</span></button>'
  }
  for(const j of ghostIds){
   const [gx,gy]=prev.get(j)

@@ -88,15 +88,16 @@ window.portableBooks=(()=>{
  function library(books){
   const key=new URLSearchParams(location.search).get('book')
   const active=(books.find(b=>b.id===key)||books[0]).book
-  const assets={}
+  const assets={},blobs={}
   for(const b of books){
    assets[b.id]={'cover.jpg':URL.createObjectURL(b.cover)}
    if(b.id===active.meta.id){
     assets[b.id]['book.pdf']=URL.createObjectURL(b.pdf)
     assets[b.id]['pages.json']=URL.createObjectURL(b.pages)
+    blobs[b.id]={'book.pdf':b.pdf,'pages.json':b.pages}
    }
   }
-  return {items:books.map(b=>b.book.meta),active,assets}
+  return {items:books.map(b=>b.book.meta),active,assets,blobs}
  }
  return {storage,unpack,library}
 })()

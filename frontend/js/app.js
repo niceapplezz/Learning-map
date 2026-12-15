@@ -49,10 +49,30 @@ function paths(){
  }).join('')+'</div>'
 }
 function archiveRows(n=Infinity){return historyList.map((r,j)=>r.summary?row('record',r.title,j,r.removed?'已收回':topicName(r.i)):'').filter(Boolean).reverse().slice(0,n).join('')}
-function archive(){
- const tabs={memo:'我的笔记',inbox:'收集箱'+(collection.count()?' '+collection.count():''),trails:'探索记录',qa:'问答',highlights:'高亮',bookmarks:'书签'}
+function archiveTabMap(){
+ return {memo:'我的笔记',inbox:'收集箱'+(collection.count()?' '+collection.count():''),trails:'探索记录',qa:'问答',highlights:'高亮',bookmarks:'书签'}
+}
+function archiveBody(){
+ const tabs=archiveTabMap()
  const list=archiveTab==='inbox'?collection.html():archiveTab==='memo'?notebook.list():archiveTab==='trails'?notebook.explorations():archiveTab==='qa'?archiveRows():state[archiveTab].map((m,j)=>archiveTab==='bookmarks'?row('page',chapterAt(m)?.title||'原书',m,'PDF '+m):'<div class="nbTrail">'+row('page',m.text,m.page,'PDF '+m.page)+B('clipHighlight',icon('plus')+' 加入笔记',j,'nbQuick')+'</div>').join('')
- return '<div class="wrap"><div class="bar intro"><h1>笔记</h1><div class="buttons">'+(archiveTab==='memo'?B('note','随手记','','white'):'')+B('organize',icon('pencil')+' 整理笔记','','white')+'</div></div><div class="tabs">'+Object.entries(tabs).map(([k,v])=>B('archiveTab',v,k,archiveTab===k?'on':'')).join('')+'</div>'+(list||'<div class="empty">'+icon('book')+'<p>还没有'+tabs[archiveTab]+'，从阅读和提问开始积累。</p>'+B('reader','打开阅读器','','primary')+'</div>')+'</div>'
+ return list||'<div class="empty">'+icon('book')+'<p>还没有'+tabs[archiveTab]+'，从阅读和提问开始积累。</p>'+B('reader','打开阅读器','','primary')+'</div>'
+}
+function archive(){
+ const tabs=archiveTabMap()
+ return '<div class="wrap"><div class="bar intro"><h1>笔记</h1><div class="buttons"><button type="button" class="white" data-a="note"'+(archiveTab==='memo'?'':' hidden')+'>随手记</button>'+B('organize',icon('pencil')+' 整理笔记','','white')+'</div></div><div class="tabs">'+Object.entries(tabs).map(([k,v])=>B('archiveTab',v,k,archiveTab===k?'on':'')).join('')+'</div><div id="archivePanel" class="archivePanel">'+archiveBody()+'</div></div>'
+}
+function refreshArchivePanel(animate=true){
+ const panelEl=$('#archivePanel');if(!panelEl)return false
+ panelEl.innerHTML=archiveBody()
+ const noteBtn=$('.intro [data-a="note"]');if(noteBtn)noteBtn.hidden=(archiveTab!=='memo')
+ const inboxBtn=document.querySelector('.tabs [data-id="inbox"]')
+ if(inboxBtn)inboxBtn.textContent=archiveTabMap().inbox
+ if(animate){
+  panelEl.classList.remove('panelSwap')
+  void panelEl.offsetWidth
+  panelEl.classList.add('panelSwap')
+ }
+ return true
 }
 function work(){
  return '<div class="work"><div class="bar workbar">'+B('shelf',icon('left')+'<span>书架</span>','','booktitle')+'<small id="location">'+esc(locationName())+'</small><div class="switch">'+[['reader','book','阅读'],['split','split','分屏'],['map','network','地图']].map(([k,ic,l])=>B(k,icon(ic)+l,'',screen===k?'on':'')).join('')+'</div>'+'<div class="readerActions">'+(screen==='map'?'':B('stuck',icon('spark')+'<span>'+(activeTrail&&!activeTrail.done&&currentStep().page===pageNum?'继续探索':'看不懂')+'</span>','','studyHelp'))+I('note','pencil','写笔记')+I('chat','spark','AI 对话','mobileAI')+'</div>'+'</div><div class="views '+screen+'">'+(screen!=='map'?pdfView():'')+(screen!=='reader'?graphHTML():'')+'</div></div>'
@@ -145,8 +165,19 @@ const act={
  mapFocus:()=>setMapStyle('focus'),mapForce:()=>setMapStyle('force'),overview:()=>overview(),
  in:()=>graphZoom(1.2),out:()=>graphZoom(.83),fit:()=>mapStyle==='force'?overview():drawGraph(true,true),
  master:()=>{mastered[focusId]=!mastered[focusId];persist();drawGraph();info()},
- archiveTab:id=>{archiveTab=id;render()},note:()=>editMemo(),memo:j=>editMemo(+j),
- saveMemo:j=>{const text=$('#memo').value.trim();if(!text)return; if(j==='')state.memo.unshift({id:trailId(),trail:trailOnPage(pageNum),text,page:pageNum,at:Date.now()});else state.memo[j].text=text;save();closeSide();selectedText='';if(screen==='archive')render();toast('笔记已保存')},
+ archiveTab:id=>{
+  if(!id||id===archiveTab)return
+  archiveTab=id
+  const tabsEl=document.querySelector('.tabs')
+  if(tabsEl&&$('#archivePanel')){
+   tabsEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id===id))
+   syncSegs()
+   refreshArchivePanel(true)
+   return
+  }
+  render()
+ },note:()=>editMemo(),memo:j=>editMemo(+j),
+ saveMemo:j=>{const text=$('#memo').value.trim();if(!text)return; if(j==='')state.memo.unshift({id:trailId(),trail:trailOnPage(pageNum),text,page:pageNum,at:Date.now()});else state.memo[j].text=text;save();closeSide();selectedText='';if(screen==='archive'){if(!refreshArchivePanel(false))render()}toast('笔记已保存')},
  highlight:()=>{state.highlights.unshift({id:trailId(),trail:trailOnPage(pageNum),at:Date.now(),text:selectedText,page:pageNum,ids:selectionIds});save();selectedText='';paintPDF();toast('高亮已收入学习档案')},
  findmap:()=>{const i=suggestTopic(selectedText);personal=false;go('split');focusId=i<0?pageTopic(pageNum):i;drawGraph();info()},
  search:()=>{$('#q').value='';search();$('dialog').showModal();$('#q').focus()}

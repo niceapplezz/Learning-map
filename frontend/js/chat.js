@@ -62,19 +62,104 @@ Object.assign(act,{
 })
 $('#talk').onsubmit=e=>{e.preventDefault();send(askBox.value.trim())}
 askBox.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#talk').requestSubmit()}}
+const LOCAL_API_CFG_KEY='learning.studio.localApi.v1'
+let connTab=window.studioLibrary?.api?'backend':'local'
 function settings(){
- showSide('settings','连接项目后端','<p>连接后，问题、引用片段、候选主题摘要、相关学习状态与本次诊断回答会经项目后端发送给华为云 MaaS，普通问答可能保存在服务器。登录凭据仅用于本次连接。个人地图仍保存在此浏览器。</p><form id="login"><label>本机端口<input type="number" id="port" min="1" max="65535" value="8000" required></label><input autocomplete="username" id="username" placeholder="用户名" required><input type="password" autocomplete="current-password" id="password" required placeholder="密码"><button class="blue">登录并选择学科</button></form><p id="response"></p>'+B('offline','使用离线示例'))
+ const defaultProxyPort=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&location.port?location.port:'5205'
+ let savedCfg={}
+ try{savedCfg=JSON.parse(sessionStorage.getItem(LOCAL_API_CFG_KEY)||'{}')}catch{}
+ const tabBar='<div class="connTabs" role="tablist"><button type="button" data-tab="local" class="'+(connTab==='local'?'on':'')+'">本地直连 API</button><button type="button" data-tab="backend" class="'+(connTab==='backend'?'on':'')+'">连接项目后端</button></div>'
+ const localPane='<div id="paneLocal"'+(connTab==='local'?'':' hidden')+'><p class="connHint">经本机代理端口转发至你的 OpenAI 兼容大模型 API（华为云 MaaS / DeepSeek / 通义 / Ollama 等），自动注入 Learning Map 导航系统提示词、实时知识地图上下文与原书页码校验。</p><form id="localApiForm"><label>本机代理端口<input type="text" id="proxyPort" value="'+esc(savedCfg.port||defaultProxyPort)+'" placeholder="5205（预览端口）或 8001（独立代理）" required></label><label>API 地址（Base URL）<input type="url" id="apiUrl" value="'+esc(savedCfg.base_url||'https://api.modelarts-maas.com/openai/v1')+'" placeholder="https://api.modelarts-maas.com/openai/v1" required></label><label>模型名称（Model）<input type="text" id="apiModel" value="'+esc(savedCfg.model||'')+'" placeholder="如 deepseek-v3 / deepseek-r1" required></label><label>API Key<input type="password" id="apiKey" placeholder="sk-...（若 backend/.env 已配置可留空）"></label><button class="blue">测试并连接本地 API</button></form><p id="localResponse"></p></div>'
+ const backendPane='<div id="paneBackend"'+(connTab==='backend'?'':' hidden')+'><p class="connHint">连接后，问题、引用片段、候选主题摘要、相关学习状态与本次诊断回答会经项目后端发送给华为云 MaaS。</p><form id="login"><label>后端端口或地址<input type="text" id="port" value="8000" placeholder="8000 或 http://服务器地址" required></label><input autocomplete="username" id="username" placeholder="用户名" required><input type="password" autocomplete="current-password" id="password" required placeholder="密码"><button class="blue">登录并选择学科</button></form><p id="response"></p></div>'
+ showSide('settings','连接 AI 服务',tabBar+localPane+backendPane+B('offline','使用离线示例'))
  if(window.studioLibrary?.api)$('#port').closest('label').hidden=true
+ for(const btn of document.querySelectorAll('.connTabs button')){
+  btn.onclick=()=>{
+   connTab=btn.dataset.tab
+   document.querySelectorAll('.connTabs button').forEach(b=>b.classList.toggle('on',b===btn))
+   $('#paneLocal').hidden=connTab!=='local'
+   $('#paneBackend').hidden=connTab!=='backend'
+  }
+ }
+ const buildProxyBase=()=>{
+  const raw=$('#proxyPort').value.trim()
+  if(/^\d{1,5}$/.test(raw))return 'http://127.0.0.1:'+raw+'/local-api/v1'
+  let u=raw.replace(/\/+$/,'')
+  if(!/^https?:\/\//i.test(u))u='http://'+u
+  if(!u.endsWith('/local-api/v1'))u+='/local-api/v1'
+  return u
+ }
+ const probeLocal=async()=>{
+  try{
+   const res=await fetch(buildProxyBase()+'/status',{signal:AbortSignal.timeout(2000)})
+   if(!res.ok)return
+   const st=await res.json()
+   if(st.base_url&&!savedCfg.base_url)$('#apiUrl').value=st.base_url
+   if(st.model&&!$('#apiModel').value)$('#apiModel').value=st.model
+   if(st.configured){
+    $('#apiKey').placeholder='已在本机代理就绪（留空沿用当前 Key，也可输入新 Key 覆盖）'
+    $('#localResponse').textContent='本机代理已就绪（当前模型：'+st.model+'），点下方按钮即可连接。'
+   }
+  }catch{}
+ }
+ probeLocal()
+ $('#localApiForm').onsubmit=async e=>{
+  e.preventDefault()
+  const out=$('#localResponse'),proxyBase=buildProxyBase()
+  const base_url=$('#apiUrl').value.trim(),model=$('#apiModel').value.trim(),api_key=$('#apiKey').value.trim()
+  out.textContent='正在校验接口并连接…'
+  try{
+   const body={base_url,model}
+   if(api_key)body.api_key=api_key
+   const res=await fetch(proxyBase+'/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(22000)})
+   const data=await res.json().catch(()=>({}))
+   if(!res.ok){out.textContent=data.detail||'测试失败（HTTP '+res.status+'），请检查地址、模型与 Key。';return}
+   try{sessionStorage.setItem(LOCAL_API_CFG_KEY,JSON.stringify({port:$('#proxyPort').value.trim(),base_url:data.base_url||base_url,model:data.model||model}))}catch{}
+   saveAuthSession({base:proxyBase,token:'local',subject:1,name:'本地 API · '+(data.model||model),localProxy:true})
+   chatStart=historyList.length
+   toast('已连接 · 本地 API')
+   if(activeTrail&&!activeTrail.done&&screen==='reader'){
+    const d=currentStep().dialog
+    if(d&&!d.closed&&d.local)beginDiagnosis()
+    else guide()
+   }else chat()
+  }catch(err){
+   if(err?.name==='TimeoutError')out.textContent='连接超时，请检查本机网络与 API 响应速度。'
+   else out.textContent='未检测到本机代理端口（'+proxyBase+'）：请先运行 python tools/preview/serve.py（默认 5205 端口）或 python tools/preview/local_api.py（8001 端口）。'
+  }
+ }
  $('#login').onsubmit=async e=>{
   e.preventDefault()
-  const base=window.studioLibrary?.api||'http://127.0.0.1:'+$('#port').value+'/api/v1',out=$('#response')
+  const out=$('#response')
+  let base=window.studioLibrary?.api||''
+  if(!base){
+   const raw=$('#port').value.trim()
+   if(/^\d{1,5}$/.test(raw))base='http://127.0.0.1:'+raw+'/api/v1'
+   else{
+    let u=raw.replace(/\/+$/,'')
+    if(!/^https?:\/\//i.test(u))u='http://'+u
+    if(!u.endsWith('/api/v1'))u+='/api/v1'
+    base=u
+   }
+  }
+  const username=$('#username').value.trim()
+  const password=$('#password').value.replace(/[\r\n]/g,'')
   out.textContent='连接中…'
   try{
-   const res=await fetch(base+'/auth/login',{method:'POST',body:new URLSearchParams({username:$('#username').value,password:$('#password').value}),signal:AbortSignal.timeout(6000)})
-   if(!res.ok)throw Error()
+   const res=await fetch(base+'/auth/login',{method:'POST',body:new URLSearchParams({username,password}),signal:AbortSignal.timeout(10000)})
+   if(!res.ok){
+    if(res.status===401)out.textContent='用户名或密码错误（401），请核对账号和密码。'
+    else if(res.status===429)out.textContent='登录尝试过于频繁（429），请 1 分钟后再试。'
+    else if(res.status===404)out.textContent='登录接口不存在（404），请确认填写的是项目后端地址。'
+    else if(res.status>=500)out.textContent='后端服务异常（HTTP '+res.status+'），请检查服务器状态或数据库。'
+    else out.textContent='登录失败（HTTP '+res.status+'），请检查填写的账号或地址。'
+    return
+   }
    const {access_token:token}=await res.json()
-   const subjects=await (await fetch(base+'/subjects',{headers:{Authorization:'Bearer '+token}})).json()
-   if(!subjects.length)throw Error()
+   const subRes=await fetch(base+'/subjects',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)})
+   if(!subRes.ok){out.textContent='账号已登录，但获取学科列表失败（HTTP '+subRes.status+'）。';return}
+   const subjects=await subRes.json()
+   if(!Array.isArray(subjects)||!subjects.length){out.textContent='账号登录成功，但后端尚未初始化教材学科，请先运行初始化。';return}
    out.innerHTML='<select>'+subjects.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('')+'</select><button class="blue">连接此学科</button>'
    const match=subjects.find(s=>s.name===volumes.find(v=>v.id===bookId)?.title)
    if(match)out.querySelector('select').value=match.id
@@ -83,6 +168,9 @@ function settings(){
     if(d&&!d.closed&&d.local)beginDiagnosis()
     else guide()
    }else chat()}
-  }catch{out.textContent='连接失败，请检查服务、学科和账号。'}
+  }catch(err){
+   if(err?.name==='TimeoutError')out.textContent='连接超时（10 秒无响应），请检查后端服务是否启动及网络是否畅通。'
+   else out.textContent='无法连接到 '+base+'：请确认本机后端已启动（默认 8000 端口）；如在本地连接自己的大模型 Key，请切到「本地直连 API」。'
+  }
  }
 }

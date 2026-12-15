@@ -1,26 +1,48 @@
 let noteSelection='',findTerm='',selectionIds=[],pdf,PDF,renderId=0,bookScale=1,resizer,pdfReady,backPages=[],selectedText='',scrollYratio=0,zoomTimer=0,browse=false,peekOrigin=null
+let classicPdfPromise=null
+function loadClassicPDF(){
+ if(window.__PDFJS)return Promise.resolve(window.__PDFJS)
+ if(classicPdfPromise)return classicPdfPromise
+ classicPdfPromise=new Promise((resolve,reject)=>{
+  const s=document.createElement('script')
+  s.src=new URL('js/pdf-classic.js',document.baseURI).href
+  s.onload=()=>{
+   const lib=window.__PDFJS
+   if(!lib){reject(Error('PDF.js 经典包初始化失败'));return}
+   if(!lib.GlobalWorkerOptions.workerSrc){
+    lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([''],{type:'text/javascript'}))
+   }
+   resolve(lib)
+  }
+  s.onerror=()=>reject(Error('无法加载 js/pdf-classic.js'))
+  document.head.appendChild(s)
+ })
+ return classicPdfPromise
+}
 async function loadDocument(file,url){
-
  const base=new URL('node_modules/pdfjs-dist/',document.baseURI).href
- PDF=await import(base+'build/pdf.min.mjs')
- PDF.GlobalWorkerOptions.workerSrc=base+'build/pdf.worker.min.mjs'
- const options={cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/',isEvalSupported:false}
- const task=PDF.getDocument({...options,...(file?{data:await file.arrayBuffer()}:{url})})
+ let useClassic=location.protocol==='file:'
+ if(!useClassic){
+  try{
+   PDF=await import(base+'build/pdf.min.mjs')
+   PDF.GlobalWorkerOptions.workerSrc=base+'build/pdf.worker.min.mjs'
+  }catch{useClassic=true}
+ }
+ if(useClassic)PDF=await loadClassicPDF()
+ const options=useClassic
+  ?{isEvalSupported:false}
+  :{cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/',isEvalSupported:false}
+ const blob=window.studioLibrary?.blobs?.[bookId]?.['book.pdf']
+ let data=null
+ if(file)data=await file.arrayBuffer()
+ else if(blob)data=await blob.arrayBuffer()
+ else if(typeof url==='string'&&url.startsWith('blob:'))data=await (await fetch(url)).arrayBuffer()
+ const task=PDF.getDocument({...options,...(data?{data}:{url})})
  return task.promise
 }
-let nativePDF
 async function openPDF(file){
  const url=assetURL(bookId,'book.pdf')
- let doc
- try{
-  if(location.protocol==='file:')throw Error('PDF.js requires an HTTP origin')
-  doc=await loadDocument(file,url)
- }catch(err){
-  if(!window.studioLibrary.assets||file)throw err
-  nativePDF=url
-  return
- }
- nativePDF=null
+ const doc=await loadDocument(file,url)
  if(doc.numPages!==pageCount)throw Error('请选择对应的 '+pageCount+' 页 PDF')
  pdf=doc
 }
@@ -35,12 +57,7 @@ async function paintPDF(){
  try{
   await pdfReady
   if(id!==renderId||!paper.isConnected)return
-  if(nativePDF){
-   paper.closest('#reader').classList.add('nativePDF')
-   const src=nativePDF+'#page='+pageNum
-   paper.innerHTML='<a href="'+src+'" target="_blank" rel="noopener">在浏览器中打开原书 ↗</a><iframe title="原书" src="'+src+'"></iframe>'
-   return
-  }
+  paper.closest('#reader')?.classList.remove('nativePDF')
   if(!pdf)throw Error()
   const page=await pdf.getPage(pageNum)
   if(id!==renderId||!paper.isConnected)return
@@ -71,6 +88,10 @@ async function paintPDF(){
   }
  }catch(err){
   if(paper.querySelector('canvas'))return
+  if(window.studioLibrary?.assets){
+   paper.innerHTML='<div class="loading"><p>原书书包渲染失败，请刷新重试或重新选择 .lmap 书包。</p>'+B('addBooks','选择 .lmap 书包','','primary')+'</div>'
+   return
+  }
   paper.innerHTML='<div class="loading"><p>请载入《'+esc(activeBook.meta.book)+'》PDF（'+pageCount+' 页）</p>'+B('file','选择本机 PDF','','primary')+'</div>'
  }
 }

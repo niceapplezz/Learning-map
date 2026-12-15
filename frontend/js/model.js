@@ -43,7 +43,7 @@ function loadAuthSession(){
   const saved=JSON.parse(sessionStorage.getItem(AUTH_SESSION_KEY)||'null')
   if(!saved?.base||!saved?.token)return null
   auth=saved
-  if(saved.subjects?.length){
+  if(saved.subjects?.length&&!saved.localProxy){
    const title=activeBook.meta.book
    const match=saved.subjects.find(s=>s.name===title)
    if(match){auth.subject=match.id;auth.name=match.name}
@@ -172,9 +172,13 @@ async function askQuestion(q,prev,excerpt="",opts={}){
  const budget=Math.max(0,1950-qBlock.length-2)
  const ctxJoined=(pageCtx+(prevCtx?'\n'+prevCtx:'')).trim().slice(0,budget)
  const fullQuestion=ctxJoined?ctxJoined+'\n\n'+qBlock:qBlock
+ const reqPayload={subject_id:auth.subject,question:fullQuestion,passages:retrieved.passages.map(p=>({page:p.page,text:p.text.slice(0,750),score:p.score}))}
+ if(auth.localProxy){
+  reqPayload.candidates=topics.map((t,idx)=>({id:idx+1,name:t.title,path:(t.area||'第'+t.chapter+'章')+' - '+t.title}))
+ }
  let rawAnswer='',nodeName='',qaId=0,isMock=false,citations=[]
  try{
-  const res=await fetch(auth.base+'/qa/ask/stream',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.token},body:JSON.stringify({subject_id:auth.subject,question:fullQuestion,passages:retrieved.passages.map(p=>({page:p.page,text:p.text.slice(0,750),score:p.score}))}),signal:AbortSignal.timeout(65000)})
+  const res=await fetch(auth.base+'/qa/ask/stream',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.token},body:JSON.stringify(reqPayload),signal:AbortSignal.timeout(65000)})
   if(!res.ok||!res.body)throw Error('stream_'+res.status)
   const reader=res.body.getReader(),dec=new TextDecoder()
   let buf='',curEvent='message'
@@ -197,7 +201,7 @@ async function askQuestion(q,prev,excerpt="",opts={}){
   }
  }catch(streamErr){
   if(String(streamErr.message||'').startsWith('stream_4'))throw Error('问答请求失败 ('+streamErr.message.slice(7)+')，请检查登录和学科配置。')
-  const res=await fetch(auth.base+'/qa/ask',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.token},body:JSON.stringify({subject_id:auth.subject,question:fullQuestion,passages:retrieved.passages.map(p=>({page:p.page,text:p.text.slice(0,750),score:p.score}))}),signal:AbortSignal.timeout(60000)})
+  const res=await fetch(auth.base+'/qa/ask',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.token},body:JSON.stringify(reqPayload),signal:AbortSignal.timeout(60000)})
   if(!res.ok)throw Error('问答请求失败 ('+res.status+')，请检查登录和学科配置。')
   const data=await res.json()
   isMock=!!data.mock

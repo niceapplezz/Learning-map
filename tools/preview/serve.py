@@ -7,7 +7,9 @@ from io import BytesIO
 
 project=Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(project/'tools'/'importer'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bookpack import catalog, LIBRARY
+import local_api
 
 root=project/'frontend'
 port=int(os.environ.get('STUDIO_PORT','5205'))
@@ -20,6 +22,26 @@ class Site(SimpleHTTPRequestHandler):
 
     def list_directory(self,path):
         self.send_error(403)
+    def do_OPTIONS(self):
+        if self.headers.get('Host') not in hosts:
+            self.send_error(403)
+            return
+        if not local_api.handle_http(self, 'OPTIONS'):
+            self.send_error(404)
+    def do_GET(self):
+        if urlparse(self.path).path.startswith(local_api.PREFIX):
+            if self.headers.get('Host') not in hosts:
+                self.send_error(403)
+                return
+            local_api.handle_http(self, 'GET')
+            return
+        super().do_GET()
+    def do_POST(self):
+        if self.headers.get('Host') not in hosts:
+            self.send_error(403)
+            return
+        if not local_api.handle_http(self, 'POST'):
+            self.send_error(404)
     def send_head(self):
         if self.headers.get('Host') not in hosts:
             self.send_error(403)
@@ -57,4 +79,5 @@ class Site(SimpleHTTPRequestHandler):
         return super().send_head()
 if __name__=='__main__':
     print(f'http://127.0.0.1:{port}/')
+    print(f'本地 AI 代理接口: http://127.0.0.1:{port}{local_api.PREFIX}')
     ThreadingHTTPServer(('127.0.0.1',port), Site).serve_forever()

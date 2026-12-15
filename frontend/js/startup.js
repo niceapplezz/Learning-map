@@ -60,13 +60,6 @@
  }
  async function open(){
   panel.hidden=false
-  let books
-  try{books=await portableBooks.storage()}catch{books=[]}
-  if(books.length){
-   window.studioLibrary=portableBooks.library(books)
-   start()
-   return
-  }
   const origin=await findPreview()
   if(origin){
    const target=new URL('/',origin)
@@ -74,6 +67,13 @@
    if(/^[0-9a-f]{64}$/.test(query.get('book')))target.searchParams.set('book',query.get('book'))
    if(/^[a-z]{1,16}$/.test(query.get('open')||''))target.searchParams.set('open',query.get('open'))
    location.replace(target.href)
+   return
+  }
+  let books
+  try{books=await portableBooks.storage()}catch{books=[]}
+  if(books.length){
+   window.studioLibrary=portableBooks.library(books)
+   start()
    return
   }
   if(!window.isSecureContext||!window.indexedDB||!window.DecompressionStream){

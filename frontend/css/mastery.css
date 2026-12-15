@@ -65,23 +65,44 @@ nav button{padding:0 clamp(12px,1.2vw,20px)}
 .pcGapFold{margin-top:16px;font-size:13px;color:#526b82}
 .pcGapFold summary{cursor:pointer;padding:6px 0;border-bottom:0}
 
-.pin.m-weak b{background:#e3684a;border-color:#fff;box-shadow:0 0 0 3px #f4b6a6}
-.pin.m-shaky b{background:#e3a23c;border-color:#fff;box-shadow:0 0 0 3px #f6d79f}
-.pin.m-solid b{background:#4f9ad4;border-color:#fff}
-.pin.m-mastered b{background:#25976d;border-color:#fff;box-shadow:0 0 0 3px #bae8d6}
-.pin.m-risk b{box-shadow:0 0 0 3px #f6c98e}
-.pin span .mRiskHint{color:#b05e17}
+/* Unified sky-glass color system for focus map & desaturated mastery badges */
+#plane .world .pin b{background:#fff;border:2px solid #8ebce0;box-shadow:0 0 0 4px #f5faff}
+#plane .world .pin:hover b{border-color:#5b9fd4;background:#f2f8fe}
+#plane .world .pin.live b{background:#8ec3ec;border:3px solid #fff;outline:1px solid #75b1df}
+#plane .world .pin.core b{background:#3b86c4;border:3px solid #fff;outline:1px solid #3b86c466;box-shadow:0 0 0 5px #eaf5ff,0 4px 16px #3b86c436}
+#plane .world .pin span{color:#3f556b}
+#plane .world .pin.core span{color:#173854;font-weight:620}
+#plane .world .key{color:#5d748a;background:transparent;font-weight:500}
 
-/* Dual-mode map switcher (聚焦 <-> 全景) & Panorama Canvas polish */
+#plane .world .pin.m-weak b,.pin.m-weak b{background:#d96b52;border:2px solid #fff;outline:0;box-shadow:0 0 0 3px #f3bfb3}
+#plane .world .pin.m-shaky b,.pin.m-shaky b{background:#d99b38;border:2px solid #fff;outline:0;box-shadow:0 0 0 3px #f5daa7}
+#plane .world .pin.m-solid b,.pin.m-solid b{background:#4a93cc;border:2px solid #fff;outline:0;box-shadow:0 0 0 3px #cde5f7}
+#plane .world .pin.m-mastered b,.pin.m-mastered b{background:#2c9670;border:2px solid #fff;outline:0;box-shadow:0 0 0 3px #bde5d5}
+#plane .world .pin.m-risk b,.pin.m-risk b{box-shadow:0 0 0 3px #f2cf9b}
+.pin span .mRiskHint{color:#a8621d}
+
+/* Dual-mode map switcher (聚焦 <-> 全景) matched to glass pill bar */
 .graphTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.mapMode{display:inline-flex;align-items:center;padding:3px;border-radius:40px;gap:2px;background:#ffffff8c;backdrop-filter:blur(10px);box-shadow:var(--lens-shadow)}
-.mapMode button{font-size:13px;padding:5px 11px;border-radius:32px;color:#5a6672}
-.mapMode button:hover{color:#121519;background:#565d6810}
-.mapMode .on{background:#eaf5ff;color:#002fa7;font-weight:600;box-shadow:inset 0 0 0 1px #b8d7f2}
-#graph .graphbar .graphTools>button{border-radius:40px;font-size:13px;padding:6px 12px;background:#ffffff8c;backdrop-filter:blur(10px);box-shadow:var(--lens-shadow)}
+.mapMode{display:inline-flex;align-items:center;padding:3px;border-radius:40px;gap:2px;background:#ffffff62;backdrop-filter:blur(10px);box-shadow:var(--lens-shadow)}
+.mapMode button{font-size:13px;padding:5px 11px;border-radius:32px;color:#5b6977}
+.mapMode button:hover{color:#153450;background:#565d6810}
+.mapMode .on{background:var(--lens-white);color:#153450;font-weight:600;box-shadow:var(--lens-shadow)}
+#graph .graphbar .graphTools>button{border-radius:40px;font-size:13px;padding:6px 12px;background:#ffffff62;backdrop-filter:blur(10px);box-shadow:var(--lens-shadow)}
 #graph .graphbar .graphTools>button:hover{background:#fff}
 #plane canvas{display:block;width:100%;height:100%}
 .minicv{position:absolute;inset:0;width:100%;height:100%}
+
+/* Smooth in-place sub-tab transition inside 笔记 */
+.archivePanel{min-height:220px}
+.archivePanel.panelSwap{animation:archiveFade .18s cubic-bezier(.22,.72,.28,1)}
+@keyframes archiveFade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.archivePanel.panelSwap{animation:none}}
+
+/* AI connection switcher tabs */
+.connTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:10px;border-radius:14px;background:#eef4fa}
+.connTabs button{padding:7px 10px;border-radius:10px;font-size:13px;font-weight:500;color:#4f6478}
+.connTabs button.on{background:#fff;color:#002fa7;font-weight:600;box-shadow:0 1px 4px #18324c14}
+.connHint{font-size:12.5px;color:#5a6c7e;margin:6px 0 12px;line-height:1.6}
 
 @media(max-width:720px){
  #graph .masteryBar{left:12px;right:12px;bottom:58px;max-width:none;border-radius:16px}
